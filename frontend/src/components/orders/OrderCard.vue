@@ -1,0 +1,67 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { MapPin } from '@lucide/vue';
+import type { Order } from '@/api/orders';
+import { Badge } from '@/components/ui/badge';
+import NativeSelect from '@/components/ui/NativeSelect.vue';
+import StatusBadge from '@/components/ui/StatusBadge.vue';
+import { useSessionStore } from '@/stores/session';
+import { formatMXN } from '@/utils/format';
+import { serviceTypeLabel } from '@/utils/labels';
+import { STAGES, type StageKey } from '@/utils/stages';
+
+/** Tarjeta del Kanban y de la lista. Muestra solo lo que el backend mandó para este rol. */
+const props = defineProps<{ order: Order; showStage?: boolean; draggable?: boolean; moveTargets?: StageKey[] }>();
+const emit = defineEmits<{ open: [order: Order]; move: [order: Order, to: StageKey] }>();
+const session = useSessionStore();
+
+const hasAmount = computed(() => props.order.quotedAmount !== undefined && props.order.quotedAmount !== null);
+const showBalance = computed(() => (props.order.downPayment ?? 0) > 0 && props.order.balance !== null && props.order.balance !== undefined);
+
+const onDragStart = (e: DragEvent) => {
+  e.dataTransfer?.setData('text/plain', props.order.id);
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+};
+</script>
+
+<template>
+  <article
+    :draggable="draggable"
+    class="rounded-xl border bg-card p-3 text-card-foreground shadow-sm"
+    :class="draggable && 'cursor-grab active:cursor-grabbing'"
+    @dragstart="onDragStart"
+  >
+    <button type="button" class="block w-full text-left" :aria-label="`Abrir ${order.folio}: ${order.client.businessName}`" @click="emit('open', order)">
+      <div class="flex items-start justify-between gap-2">
+        <p class="t-label text-muted-foreground">{{ order.folio }}</p>
+        <StatusBadge v-if="showStage" :stage="order.status" />
+      </div>
+      <h3 class="t-h3 mt-1 truncate">{{ order.client.businessName }}</h3>
+      <p v-if="order.client.address" class="t-body-sm mt-1 flex items-center gap-1 text-muted-foreground" :title="order.client.address">
+        <MapPin class="size-4 shrink-0" aria-hidden="true" /><span class="truncate">{{ order.client.address }}</span>
+      </p>
+      <p class="t-body-sm mt-2 line-clamp-2">{{ order.requiredService }}</p>
+
+      <div class="mt-2 flex flex-wrap gap-1.5">
+        <Badge variant="outline" :class="order.serviceType === 'MAINTENANCE' ? 'border-service-maintenance text-service-maintenance' : 'border-primary text-primary'">{{ serviceTypeLabel(order.serviceType) }}</Badge>
+        <Badge v-if="order.isMerik" class="bg-merik text-primary-foreground">MERIK</Badge>
+        <Badge v-if="order.isWarranty" variant="secondary">Garantía</Badge>
+        <Badge v-if="order.stalledDays" variant="destructive">Detenida {{ order.stalledDays }} d</Badge>
+      </div>
+
+      <p v-if="hasAmount" class="font-numero mt-2 text-xl font-semibold tabular-nums">{{ formatMXN(order.quotedAmount) }}</p>
+      <p v-if="showBalance" class="t-label mt-1 text-primary">Saldo pendiente: {{ formatMXN(order.balance) }}</p>
+      <p v-if="order.seller && session.isOperations" class="t-body-sm mt-1 text-muted-foreground">Vendedor: {{ order.seller.fullName }}</p>
+      <p v-if="order.installer && session.isOperations" class="t-body-sm text-muted-foreground">Técnico: {{ order.installer.fullName }}</p>
+    </button>
+
+    <!-- Alternativa al arrastre: sirve con teclado y con un pulgar -->
+    <div v-if="moveTargets?.length" class="mt-3">
+      <label class="sr-only" :for="`move-${order.id}`">Mover {{ order.folio }} a</label>
+      <NativeSelect :id="`move-${order.id}`" class="h-9 text-sm" :model-value="''" @update:model-value="(v?: string) => v && emit('move', order, v as StageKey)">
+        <option value="">Mover a…</option>
+        <option v-for="s in moveTargets" :key="s" :value="s">{{ STAGES[s].label }}</option>
+      </NativeSelect>
+    </div>
+  </article>
+</template>

@@ -1,0 +1,184 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/* Sin modo oscuro en esta fase (spec): `dark:` solo aplicaría con la clase .dark, que nunca se pone.
+   Así los componentes de shadcn no cambian de color según el tema del sistema operativo. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Los valores viven en design/tokens.ts (theme.ts los escribe en <html> antes de montar la app).
+ * Aquí solo se les da nombre para Tailwind: bg-primary, text-muted-foreground, rounded-lg, font-numero…
+ */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-navy: var(--navy);
+  --color-navy-deep: var(--navy-deep);
+  --color-rey: var(--rey);
+  --color-arena: var(--arena);
+  --color-arena-ink: var(--arena-ink);
+  --color-hueso: var(--hueso);
+  --color-steel: var(--steel);
+  --color-steel-light: var(--steel-light);
+  --color-whatsapp: var(--whatsapp);
+  --color-service-maintenance: var(--service-maintenance);
+  --color-merik: var(--merik);
+  --color-stage-complete: var(--stage-complete);
+  --color-profit-positive: var(--profit-positive);
+  --color-rechazada: var(--rechazada);
+  --color-rechazada-soft: var(--rechazada-soft);
+  --color-rechazada-ink: var(--rechazada-ink);
+  --color-on-navy: var(--on-navy);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-numero: var(--font-numero);
+
+  /* Breakpoints del spec: xs < 600 · sm 600 · md 1024 · lg 1440 */
+  --breakpoint-sm: 600px;
+  --breakpoint-md: 1024px;
+  --breakpoint-lg: 1440px;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    background: var(--color-background);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 24px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+
+  p { margin: 0; }
+
+  /* Foco visible siempre, igual en todo: anillo de 2 px con 2 px de separación */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+  :focus:not(:focus-visible) { outline: none; }
+
+  ::selection {
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+  }
+
+  /* Los campos siempre a 16 px: evita el zoom de iOS */
+  input, select, textarea { font-size: 16px; }
+}
+
+/* Retícula de planos técnicos (Manual §08): va de fondo y casi transparente. */
+@utility fondo-reticula {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Raya arena bajo títulos de sección (Manual §08 "círculo y raya"). */
+@utility raya-arena {
+  position: relative;
+  padding-bottom: 0.5rem;
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 2.5rem;
+    height: 3px;
+    border-radius: 9999px;
+    background: var(--color-arena);
+  }
+}
+
+@utility text-balance { text-wrap: balance; }
+@utility scrollbar-hide {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
+
+/* Tipografía del spec: nunca menos de 13 px */
+@utility t-display {
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 40px;
+  font-weight: 800;
+  @media (max-width: 599px) { font-size: 30px; line-height: 34px; }
+}
+@utility t-h1 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 800;
+  @media (max-width: 599px) { font-size: 24px; line-height: 30px; }
+}
+@utility t-h2 { font-family: var(--font-display); font-size: 22px; line-height: 28px; font-weight: 700; }
+@utility t-h3 { font-family: var(--font-display); font-size: 18px; line-height: 24px; font-weight: 700; }
+@utility t-body-sm { font-size: 14px; line-height: 20px; }
+@utility t-label { font-size: 13px; line-height: 16px; font-weight: 600; }
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@utility skeleton {
+  background: linear-gradient(90deg, var(--color-muted) 25%, var(--color-steel-light) 50%, var(--color-muted) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .skeleton { animation: none; }
+}
+
+/* Marcador del mapa de ubicación (Leaflet pinta SVG; el color sale del token de marca) */
+.map-pin { stroke: var(--primary); fill: var(--primary); fill-opacity: 0.85; }

@@ -1,0 +1,15 @@
+# pnpm 11 ya no lee "pnpm.onlyBuiltDependencies" de package.json: los builds permitidos van aquí
+allowBuilds:
+  bcrypt: true
+  "@nestjs/core": true
+  "@scarf/scarf": false
+
+# Versiones parchadas de dependencias transitivas (revisar con `pnpm audit` antes de quitarlas)
+overrides:
+  # GHSA-3g3m-2fjr-6pw4 (typeorm y @nestjs/cli traen glob 10)
+  "glob@>=9.0.0 <14.0.2": ^14.0.2
+  # GHSA-g3hv-75wg-m249
+  "minimatch@>=7.0.0 <11.0.1": ^11.0.1
+
+# Pendiente sin parche publicado: deepmerge 4.3.1 (GHSA-gcqx-w48m-w2h4, baja). Solo lo usan jest y @nestjs/cli
+# en desarrollo; no entra a producción.

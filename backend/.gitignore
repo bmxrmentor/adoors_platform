@@ -1,0 +1,11 @@
+node_modules
+dist
+client
+coverage
+.*.env
+!.env.example
+!.test.env
+uploads
+uploads-test
+
+migration-data

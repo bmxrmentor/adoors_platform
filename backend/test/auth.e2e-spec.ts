@@ -1,0 +1,191 @@
+/**
+ * Auth, personal y roles contra PostgreSQL real (base `adoors_test`, ver .test.env).
+ * Cada `agent` de supertest es "un navegador": guarda la cookie de sesión.
+ *
+ *   pnpm test:e2e
+ */
+import { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import { CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase, tokenFromMail } from './helpers';
+
+describe('Auth y personal (e2e)', () => {
+  let app: NestExpressApplication;
+  const server = () => app.getHttpServer();
+
+  beforeAll(async () => {
+    await resetDatabase();
+    app = await createApp();
+  });
+  afterAll(async () => app.close());
+
+  describe('sesión', () => {
+    it('login pone la cookie httpOnly adoors_session y no manda el token en el body', async () => {
+      const res = await request(server()).post('/api/auth/login').set(CSRF).send(SUPERADMIN).expect(201);
+      const cookie = res.get('Set-Cookie').find((c) => c.startsWith('adoors_session='));
+      expect(cookie).toMatch(/HttpOnly/i);
+      expect(cookie).toMatch(/SameSite=Strict/i);
+      expect(cookie).toMatch(/Path=\/api/);
+      expect(res.body.user).toMatchObject({ email: SUPERADMIN.email, role: 'SUPERADMIN' });
+      expect(JSON.stringify(res.body)).not.toMatch(/token|passwordHash/i);
+    });
+
+    it('sin cookie → 401; con cookie, GET /auth/me responde el usuario', async () => {
+      await request(server()).get('/api/auth/me').expect(401);
+      const director = await loginAs(app, SUPERADMIN);
+      const me = await director.get('/api/auth/me').expect(200);
+      expect(me.body.user.role).toBe('SUPERADMIN');
+    });
+
+    it('POST sin X-Requested-With → 403', async () => {
+      await request(server()).post('/api/auth/login').send(SUPERADMIN).expect(403);
+    });
+
+    it('contraseña incorrecta → 401 con el mismo mensaje que un correo inexistente', async () => {
+      const a = await request(server()).post('/api/auth/login').set(CSRF).send({ ...SUPERADMIN, password: 'mala-clave-1' }).expect(401);
+      const b = await request(server()).post('/api/auth/login').set(CSRF).send({ email: 'nadie@adoors.test', password: 'mala-clave-1' }).expect(401);
+      expect(a.body.message).toBe(b.body.message);
+    });
+
+    it('logout-all cierra la sesión en todos los dispositivos', async () => {
+      const a = await loginAs(app, SUPERADMIN);
+      const b = await loginAs(app, SUPERADMIN);
+      await a.post('/api/auth/logout-all').set(CSRF).expect(204);
+      await b.get('/api/auth/me').expect(401);
+    });
+
+    it('5 intentos fallidos bloquean la cuenta (423)', async () => {
+      const email = 'bloqueo@adoors.test';
+      const director = await loginAs(app, SUPERADMIN);
+      await createStaff(app, director, email, 'SELLER');
+      for (let i = 0; i < 4; i++) {
+        await request(server()).post('/api/auth/login').set(CSRF).send({ email, password: 'mala-clave-1' }).expect(401);
+      }
+      await request(server()).post('/api/auth/login').set(CSRF).send({ email, password: 'mala-clave-1' }).expect(423);
+      await request(server()).post('/api/auth/login').set(CSRF).send({ email, password: 'pista-azul-1' }).expect(423);
+    });
+  });
+
+  describe('recuperar contraseña', () => {
+    it('forgot siempre 204; el token sirve una sola vez y cierra las sesiones', async () => {
+      const director = await loginAs(app, SUPERADMIN);
+      const email = 'olvido@adoors.test';
+      const seller = await createStaff(app, director, email, 'SELLER');
+      await request(server()).post('/api/auth/forgot').set(CSRF).send({ email: 'no-existe@adoors.test' }).expect(204);
+      await request(server()).post('/api/auth/forgot').set(CSRF).send({ email }).expect(204);
+      const token = tokenFromMail(app, email);
+      await request(server()).post('/api/auth/reset').set(CSRF).send({ token, password: 'nueva-clave-9' }).expect(204);
+      await request(server()).post('/api/auth/reset').set(CSRF).send({ token, password: 'otra-clave-9' }).expect(400);
+      await seller.get('/api/auth/me').expect(401);
+      await loginAs(app, { email, password: 'nueva-clave-9' });
+    });
+  });
+
+  describe('personal y roles', () => {
+    it('el vendedor y el instalador no ven la lista de personal (401)', async () => {
+      const director = await loginAs(app, SUPERADMIN);
+      const seller = await createStaff(app, director, 'vende@adoors.test', 'SELLER');
+      const installer = await createStaff(app, director, 'instala@adoors.test', 'INSTALLER');
+      await seller.get('/api/users').expect(401);
+      await installer.get('/api/users').expect(401);
+      await director.get('/api/users').expect(200);
+    });
+
+    it('el admin da de alta vendedores pero no directores', async () => {
+      const director = await loginAs(app, SUPERADMIN);
+      const admin = await createStaff(app, director, 'admin@adoors.test', 'ADMIN');
+      await admin.post('/api/users').set(CSRF).send({ fullName: 'Nuevo Vendedor', email: 'nuevo@adoors.test', role: 'SELLER' }).expect(201);
+      const res = await admin.post('/api/users').set(CSRF).send({ fullName: 'Otro Director', email: 'dir2@adoors.test', role: 'DIRECTOR' }).expect(400);
+      expect(res.body.message).toMatch(/Solo Dirección/);
+    });
+
+    it('el admin no puede editar ni desactivar a un director', async () => {
+      const director = await loginAs(app, SUPERADMIN);
+      const admin = await createStaff(app, director, 'admin2@adoors.test', 'ADMIN');
+      await createStaff(app, director, 'dir-x@adoors.test', 'DIRECTOR');
+      const list = await director.get('/api/users?role=DIRECTOR').expect(200);
+      const id = list.body.items[0].id;
+      await admin.patch(`/api/users/${id}`).set(CSRF).send({ status: 'DISABLED' }).expect(400);
+    });
+
+    it('nadie se desactiva a sí mismo ni se quita su acceso', async () => {
+      const director = await loginAs(app, SUPERADMIN);
+      const me = (await director.get('/api/auth/me')).body.user;
+      await director.patch(`/api/users/${me.id}`).set(CSRF).send({ status: 'DISABLED' }).expect(400);
+      await director.patch(`/api/users/${me.id}`).set(CSRF).send({ role: 'ADMIN' }).expect(400);
+    });
+
+    it('al desactivar a alguien su sesión deja de servir al momento', async () => {
+      const director = await loginAs(app, SUPERADMIN);
+      const seller = await createStaff(app, director, 'baja@adoors.test', 'SELLER');
+      const list = await director.get('/api/users?search=baja@adoors.test').expect(200);
+      await director.patch(`/api/users/${list.body.items[0].id}`).set(CSRF).send({ status: 'DISABLED' }).expect(200);
+      await seller.get('/api/auth/me').expect(401);
+    });
+  });
+
+  describe('jerarquía de roles', () => {
+    it('el director gestiona admins, vendedores y directores, pero nunca al superadmin', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const director = await createStaff(app, root, 'dir-jerarquia@adoors.test', 'DIRECTOR');
+      await director.post('/api/users').set(CSRF).send({ fullName: 'Otro Admin', email: 'otro-admin@adoors.test', role: 'ADMIN' }).expect(201);
+      const res = await director.post('/api/users').set(CSRF).send({ fullName: 'Otro Super', email: 'otro-super@adoors.test', role: 'SUPERADMIN' }).expect(400);
+      expect(res.body.message).toMatch(/superadministrador/);
+      const superId = (await root.get('/api/auth/me')).body.user.id;
+      await director.patch(`/api/users/${superId}`).set(CSRF).send({ status: 'DISABLED' }).expect(400);
+      await director.delete(`/api/users/${superId}`).set(CSRF).expect(400);
+    });
+
+    it('el superadmin sí crea y gestiona directores', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      await root.post('/api/users').set(CSRF).send({ fullName: 'Dir Nuevo', email: 'dir-nuevo@adoors.test', role: 'DIRECTOR' }).expect(201);
+    });
+  });
+
+  describe('soft delete de usuarios', () => {
+    it('eliminar no borra la fila: sale de la lista, no entra y se puede restaurar', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const seller = await createStaff(app, root, 'borrar@adoors.test', 'SELLER');
+      const id = (await root.get('/api/users?search=borrar@adoors.test').expect(200)).body.items[0].id;
+
+      await root.delete(`/api/users/${id}`).set(CSRF).expect(200);
+      await seller.get('/api/auth/me').expect(401); // su sesión murió al momento
+      await request(server()).post('/api/auth/login').set(CSRF).send({ email: 'borrar@adoors.test', password: 'pista-azul-1' }).expect(401);
+      expect((await root.get('/api/users?search=borrar@adoors.test')).body.total).toBe(0);
+      const deleted = (await root.get('/api/users?deleted=true&search=borrar@adoors.test').expect(200)).body;
+      expect(deleted.total).toBe(1);
+      expect(deleted.items[0].deletedAt).toBeTruthy();
+
+      // no se puede editar ni eliminar otra vez; el correo sigue reservado
+      await root.patch(`/api/users/${id}`).set(CSRF).send({ status: 'ACTIVE' }).expect(409);
+      await root.delete(`/api/users/${id}`).set(CSRF).expect(409);
+      await root.post('/api/users').set(CSRF).send({ fullName: 'Repetido', email: 'borrar@adoors.test', role: 'SELLER' }).expect(409);
+
+      // restaurar: vuelve a la lista, pero desactivado
+      const restored = (await root.post(`/api/users/${id}/restore`).set(CSRF).expect(201)).body;
+      expect(restored).toMatchObject({ status: 'DISABLED', deletedAt: null });
+      await root.patch(`/api/users/${id}`).set(CSRF).send({ status: 'ACTIVE' }).expect(200);
+    });
+
+    it('nadie se elimina a sí mismo; un vendedor no elimina a nadie', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const me = (await root.get('/api/auth/me')).body.user;
+      await root.delete(`/api/users/${me.id}`).set(CSRF).expect(400);
+      const seller = await createStaff(app, root, 'sin-permiso@adoors.test', 'SELLER');
+      await seller.delete(`/api/users/${me.id}`).set(CSRF).expect(401);
+    });
+  });
+});
+
+describe('Health (e2e)', () => {
+  let app: NestExpressApplication;
+  beforeAll(async () => {
+    await resetDatabase();
+    app = await createApp();
+  });
+  afterAll(async () => app.close());
+
+  it('GET /api/health es público, responde 200 y no expone datos', async () => {
+    const res = await request(app.getHttpServer()).get('/api/health').expect(200);
+    expect(res.body).toEqual({ status: 'ok', db: 'up' });
+  });
+});

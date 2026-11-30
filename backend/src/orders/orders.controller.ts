@@ -1,0 +1,76 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Request } from 'express';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { AdminAccess } from '../auth/decorators/admin.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { SESSION_COOKIE } from '../constants/session';
+import { ROLES } from '../constants/roles';
+import { OrdersService } from './orders.service';
+import { ChangeStageDto, CreateOrderDto, ListOrdersQuery, UpdateOrderDto } from './dto/order.dto';
+
+/**
+ * Los cuatro roles entran; cada servicio acota lo que ve (vendedor: lo suyo; instalador: lo asignado;
+ * recurso ajeno → 404) y por rol cambia la vista de la orden. Ninguna incluye costos ni utilidad.
+ */
+@ApiTags('Orders')
+@ApiCookieAuth(SESSION_COOKIE)
+@UseGuards(AuthGuard, RolesGuard)
+@Controller('orders')
+export class OrdersController {
+  constructor(private readonly orders: OrdersService) {}
+
+  private actor(req: Request) {
+    return { id: req.idUser, role: req.roleUser as ROLES };
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Lista con filtros y búsqueda' })
+  list(@Req() req: Request, @Query() query: ListOrdersQuery) {
+    return this.orders.list(query, this.actor(req));
+  }
+
+  @Get('board')
+  @ApiOperation({ summary: 'Órdenes visibles para el Kanban (con ?sellerId=<yo> es Mi Tablero Comercial)' })
+  board(@Req() req: Request, @Query() query: ListOrdersQuery) {
+    return this.orders.board(query, this.actor(req));
+  }
+
+  @Get('stalled')
+  @AdminAccess()
+  @ApiOperation({ summary: 'Órdenes detenidas por encima del límite de su etapa' })
+  stalled() {
+    return this.orders.stalled();
+  }
+
+  @Post()
+  @Roles('SELLER', 'ADMIN')
+  @ApiOperation({ summary: 'Nuevo prospecto (cliente existente o nuevo + orden)' })
+  create(@Req() req: Request, @Body() dto: CreateOrderDto) {
+    return this.orders.create(dto, this.actor(req));
+  }
+
+  @Get(':id')
+  get(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.get(id, this.actor(req));
+  }
+
+  @Get(':id/history')
+  @AdminAccess()
+  history(@Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.history(id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Edita campos; los que tu rol no puede cambiar responden 403 con el nombre del campo' })
+  update(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateOrderDto) {
+    return this.orders.update(id, dto, this.actor(req));
+  }
+
+  @Post(':id/stage')
+  @ApiOperation({ summary: 'Mueve de etapa (matriz por rol, candado de Pagada, rechazo con motivo)' })
+  stage(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ChangeStageDto) {
+    return this.orders.changeStage(id, dto, this.actor(req));
+  }
+}

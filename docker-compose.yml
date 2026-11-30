@@ -1,0 +1,17 @@
+# Postgres para desarrollo local: docker compose up -d
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: adoors
+      POSTGRES_PASSWORD: adoors
+      POSTGRES_DB: adoors
+    ports:
+      - '5435:5432'   # 5432-5434 ya los usan bmx, merik y natura
+    volumes:
+      - adoors_pg:/var/lib/postgresql/data
+      - ./backend/scripts/create-test-db.sql:/docker-entrypoint-initdb.d/01-test-db.sql:ro
+
+volumes:
+  adoors_pg:
