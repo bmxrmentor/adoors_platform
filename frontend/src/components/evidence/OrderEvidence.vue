@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import evidenceApi, { type Evidence } from '@/api/evidence';
 import { formatDateTime } from '@/utils/format';
-import SignedImage from './SignedImage.vue';
+import PhotoGallery from './PhotoGallery.vue';
 
 /** Evidencia de la instalación (fotos de antes y de después) en el detalle de la orden. Solo lectura. */
 const props = defineProps<{ orderId: string }>();
@@ -30,7 +30,7 @@ watch(() => props.orderId, async () => {
       <template v-for="[title, list] in [['Antes', e.beforePhotoKeys], ['Después', e.photoKeys]] as const" :key="title">
         <div v-if="list.length">
           <p class="mb-1 text-sm font-medium">{{ title }}</p>
-          <ul class="grid grid-cols-4 gap-2 sm:grid-cols-6"><li v-for="k in list" :key="k" class="aspect-square"><SignedImage :file-key="k" :alt="`Foto ${title.toLowerCase()}`" /></li></ul>
+          <PhotoGallery :keys="list" :alt="`Foto ${title.toLowerCase()}`" />
         </div>
       </template>
     </div>

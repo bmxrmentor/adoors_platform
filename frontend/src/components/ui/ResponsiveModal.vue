@@ -3,15 +3,20 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { useBreakpoint } from '@/composables/useBreakpoint';
 
-/** Modal centrado en escritorio y hoja inferior en celular. Foco atrapado, Esc cierra, el cuerpo hace scroll. */
+/**
+ * Modal centrado en escritorio (672 px; 1024 px con `wide`) y hoja inferior en celular. Foco atrapado, Esc cierra, el cuerpo hace scroll.
+ * Un clic (o toque) afuera NO lo cierra: así no se pierde lo capturado por accidente. Se cierra con la X, Esc,
+ * los botones del pie o, en celular, deslizando la hoja hacia abajo.
+ */
 const open = defineModel<boolean>('open', { required: true });
 defineProps<{ title: string; description?: string; wide?: boolean }>();
 const { isTablet } = useBreakpoint();
+const keepOpen = (e: Event) => e.preventDefault();
 </script>
 
 <template>
   <Dialog v-if="isTablet" v-model:open="open">
-    <DialogContent :class="['max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden', wide ? 'sm:max-w-3xl' : 'sm:max-w-lg']">
+    <DialogContent :class="['max-h-[94dvh] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden', wide ? 'sm:max-w-5xl' : 'sm:max-w-2xl']" @interact-outside="keepOpen">
       <DialogHeader>
         <DialogTitle>{{ title }}</DialogTitle>
         <DialogDescription>{{ description ?? '' }}</DialogDescription>
@@ -21,8 +26,8 @@ const { isTablet } = useBreakpoint();
     </DialogContent>
   </Dialog>
   <Drawer v-else v-model:open="open">
-    <DrawerContent>
-      <div class="flex max-h-[85dvh] flex-col px-4 pb-6">
+    <DrawerContent class="data-[swipe-direction=down]:max-h-[94dvh]" @interact-outside="keepOpen">
+      <div class="flex max-h-[92dvh] flex-col px-4 pb-6">
         <DrawerHeader class="px-0 text-left">
           <DrawerTitle>{{ title }}</DrawerTitle>
           <DrawerDescription>{{ description ?? '' }}</DrawerDescription>

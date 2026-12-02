@@ -18,6 +18,10 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', name: 'home', redirect: () => HOME[useSessionStore().role ?? 'SELLER'] },
 
+      // Detalle de una orden como página: es lo que se abre en celular en lugar del modal. El permiso de
+      // cada orden lo valida el backend (lo ajeno responde 404); aquí solo quien opera o vende.
+      { path: 'orders/:id', name: 'order-detail', component: () => import('@/views/orders/OrderDetailView.vue'), meta: { roles: [...OPERATIONS, 'SELLER'] } },
+
       // Dirección y Superadmin (el administrador operativo no entra a finanzas globales)
       { path: 'director/finance', component: () => import('@/views/director/Finance.vue'), meta: { roles: DIRECTION } },
       { path: 'director/sellers', component: () => import('@/views/director/Sellers.vue'), meta: { roles: DIRECTION } },

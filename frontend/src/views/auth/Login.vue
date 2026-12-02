@@ -8,6 +8,7 @@ import { safeNext } from '@/router';
 import { Input } from '@/components/ui/input';
 import Field from '@/components/ui/Field.vue';
 import LoadingButton from '@/components/ui/LoadingButton.vue';
+import PasswordInput from '@/components/ui/PasswordInput.vue';
 
 const session = useSessionStore();
 const router = useRouter();
@@ -45,7 +46,7 @@ const submit = async () => {
       <Input :id="id" v-model="email" type="email" autocomplete="username" inputmode="email" required />
     </Field>
     <Field v-slot="{ id }" label="Contraseña" required>
-      <Input :id="id" v-model="password" type="password" autocomplete="current-password" required />
+      <PasswordInput :id="id" v-model="password" autocomplete="current-password" required />
     </Field>
 
     <LoadingButton type="submit" size="lg" block :loading="sending" loading-text="Entrando…">Entrar</LoadingButton>

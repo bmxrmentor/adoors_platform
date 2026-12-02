@@ -153,7 +153,7 @@ Breakpoints: `xs < 600` · `sm 600–1023` (tablet) · `md 1024–1439` · `lg �
 | Navegación | **Drawer** (sheet) con las **mismas opciones, permisos y contadores** que el sidebar | Drawer | Sidebar fija a la izquierda |
 | Sidebar del Administrador | 4 grupos con encabezado: *Tableros de control · Operación global · Trabajo personal · Configuración*, cada uno en su caja (`bg-white/5`, `rounded-2xl`, `p-3`, 16 px entre bloques) | igual | igual |
 | Pipeline General (Kanban) | Una columna visible a la vez con scroll horizontal por snap | 2–3 columnas | Todas las columnas con **flechas de desplazamiento** y detección de extremos |
-| Detalle de orden | Hoja desde abajo a pantalla casi completa | **Modal centrado** con scroll interno | Modal centrado con scroll interno |
+| Detalle de orden | **Página completa** `/orders/:id` (`OrderDetailView`): flecha de volver, mismo contenido y acciones, barra Cerrar/Editar pegada al fondo (`sticky`). Ya no abre hoja desde abajo | **Modal centrado** con scroll interno | Modal centrado con scroll interno |
 | Lista del pipeline | Tarjetas | Tarjetas en 2 columnas | Tabla con búsqueda |
 | Resumen gerencial | Tarjetas apiladas (Gran Total / Venta de Equipos / Mantenimientos) | 2 columnas | 3 columnas |
 | Formularios | Un campo por renglón, botón fijo abajo | 2 columnas | Formulario centrado (máx. 640) |
@@ -199,6 +199,9 @@ Detalles que se heredan del sistema actual y **no se pierden**:
 - No poner colores, tamaños o sombras fuera de los tokens.
 - No guardar la sesión en `localStorage` (cookie `httpOnly`).
 - No calcular montos, utilidad, costos ni permisos en el front: **mostrar u ocultar** un botón según el rol es comodidad; la regla vive en el backend.
+- No duplicar la lógica del detalle de orden entre modal y página: vive en `composables/useOrderDetail.ts`; `OrderDetailBody` y `OrderDetailActions` son solo presentación, y `OrderDetailModal` en celular (< 600 px) navega a `/orders/:id` en lugar de abrir modal. Así las pantallas que "abren una orden" no saben en qué tamaño están (el modo solo lectura viaja como `?readonly=1`).
+- No cerrar un modal por clic afuera: `ResponsiveModal` lo bloquea (se cierra con la X, `Esc`, los botones del pie o deslizando la hoja en celular) para no perder lo capturado. Tamaños: 672 px normal y 1024 px con `wide`; alto hasta 94 % de la pantalla.
+- No dejar que Reka compense el scrollbar al abrir un modal: `App.vue` envuelve todo en `ConfigProvider :scroll-body="{ padding: false }"` porque en celular y en vistas emuladas `innerWidth − clientWidth` puede dar cientos de px y aprieta la página.
 - No usar `window.confirm`, `window.alert` ni `v-html` sin sanitizar.
 - No mostrar costos ni utilidad a vendedor o instalador (ni siquiera en el DOM oculto).
 

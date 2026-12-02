@@ -86,6 +86,7 @@ El vendedor registra el levantamiento técnico de la orden (equipos, medidas, no
 - **Terminar** (`POST /orders/:id/evidence`) registra la evidencia y pasa la orden a Instalada en una sola transacción (desde Aprobada o En ruta; otra etapa → 409). El instalador ya no puede marcar Instalada por `/stage` sin evidencia (409).
 - **Agenda:** el servidor calcula el cubo (`LATE|TODAY|TOMORROW|LATER|UNSCHEDULED`) en la zona de México; el front solo arma el texto. Sin montos, costos ni vendedor.
 - La marca `editedByAdmin` la sube el servidor cuando Administración crea o edita un levantamiento ajeno; el antes y el después van en `activity_log`.
+- **Lightbox de fotos (2026-12-01):** en el detalle de la orden, las miniaturas de evidencia (antes y después) abren la foto grande **encima del mismo modal** (`PhotoGallery` + `PhotoLightbox`), sin salir a otra pestaña. Flechas del teclado o de pantalla, deslizar en celular, contador `3 / 7`, `Esc` o clic afuera la cierran y la orden sigue abierta. La URL firmada de cada foto (5 min) se pide al verla y se precargan las vecinas; si ya envejeció se renueva. "Abrir en otra pestaña" sigue disponible. `PhotoUploader` (subida) no cambia.
 
 ---
 
