@@ -32,6 +32,16 @@ export class FilesService {
     return false;
   }
 
+  /**
+   * Cotización PDF de la orden (`order-quotes/<folio>/…`, migrada de la plataforma anterior): la carpeta lleva el
+   * FOLIO, no el id. Administración o el vendedor dueño; el instalador no. Lo ajeno responde 404.
+   */
+  private async canReadOrderQuote(folio: string, actor: Actor) {
+    if (isOperations(actor.role)) return (await this.orders.countBy({ folio })) > 0;
+    if (actor.role === ROLES.SELLER) return (await this.orders.count({ where: { folio, seller: { id: actor.id } } })) > 0;
+    return false;
+  }
+
   /** Quién puede subir a qué: abonos → vendedor dueño o administración; documentos y cotizaciones → administración. */
   private async assertCanUpload(purpose: FilePurpose, ownerId: string, actor: Actor) {
     if (purpose === 'PAYMENT_RECEIPT' || purpose === 'SURVEY_PHOTO' || purpose === 'EVIDENCE_PHOTO') {
@@ -82,6 +92,7 @@ export class FilesService {
     if (folder === 'documents') allowed = true; // lectura para todo el equipo autenticado
     else if (folder === 'client-quotes') allowed = isOperations(actor.role);
     else if (folder === 'abonos') allowed = await this.canUseOrder(ownerId, actor);
+    else if (folder === 'order-quotes') allowed = await this.canReadOrderQuote(ownerId, actor);
     // Fotos de levantamiento y evidencia (y sus rutas de la plataforma anterior): por orden, también el instalador asignado
     else if (['surveys', 'levantamientos', 'evidence', 'evidencias'].includes(folder)) allowed = await this.canUseOrder(ownerId, actor, { installer: true });
     if (!allowed || !(await this.storage.head(key))) throw new NotFoundException('Archivo no encontrado');

@@ -78,7 +78,8 @@ export class ListUsersQuery {
   @IsOptional() @IsEnum(USER_STATUS) status?: USER_STATUS;
   @IsOptional() @IsString() @MaxLength(80) search?: string;
   /** `true`: solo los eliminados (para restaurarlos). Por omisión no aparecen. */
-  @IsOptional() @Transform(({ value }) => value === 'true' || value === true) @IsBoolean() deleted?: boolean;
+  // Se lee `obj[key]` (el texto original): con enableImplicitConversion `value` ya llega convertido y "false" sería true
+  @IsOptional() @Transform(({ obj, key }) => obj[key] === 'true' || obj[key] === true) @IsBoolean() deleted?: boolean;
   @IsOptional() @IsInt() @Min(1) page?: number;
   @IsOptional() @IsInt() @Min(1) @Max(100) limit?: number;
 }

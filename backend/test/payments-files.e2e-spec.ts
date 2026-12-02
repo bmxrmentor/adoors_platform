@@ -5,6 +5,7 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
+import { FILE_STORAGE, FileStorage } from '../src/files/file-storage';
 import { MSG_PAYMENT_EXCEEDS } from '../src/payments/utils/payment-rules';
 import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase } from './helpers';
 
@@ -163,6 +164,20 @@ describe('Abonos, archivos, documentos y cotizaciones (e2e)', () => {
       await admin.get('/api/files/url').query({ key }).expect(200);
       await seller2.get('/api/files/url').query({ key }).expect(404);
       await installer.get('/api/files/url').query({ key }).expect(404);
+    });
+
+    it('la cotización PDF migrada (order-quotes/<folio>) la abre Administración y el vendedor dueño; lo ajeno → 404', async () => {
+      const [{ folio }] = await q('select folio from orders where id = $1', [o1]);
+      const key = `order-quotes/${folio}/1792599179294.pdf`;
+      await app.get<FileStorage>(FILE_STORAGE).put({ key, body: PDF, mime: 'application/pdf' });
+      const u = await seller1.get('/api/files/url').query({ key }).expect(200);
+      const file = await request(app.getHttpServer()).get(u.body.url).expect(200);
+      expect(file.headers['content-type']).toContain('application/pdf');
+      await admin.get('/api/files/url').query({ key }).expect(200);
+      await director.get('/api/files/url').query({ key }).expect(200);
+      await seller2.get('/api/files/url').query({ key }).expect(404);
+      await installer.get('/api/files/url').query({ key }).expect(404);
+      await seller1.get('/api/files/url').query({ key: `order-quotes/ORD-000000-0000/x.pdf` }).expect(404);
     });
 
     it('la URL firmada se rechaza si se altera la firma o la clave', async () => {

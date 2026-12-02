@@ -1,6 +1,6 @@
 # Spec: Migración desde Lovable + Supabase
 
-> **Estado:** `listo-para-implementar`  
+> **Estado:** `completo`  
 > **Creado:** 2026-11-23  
 > **Módulos:** todos (`backend/src/…`) + `backend/scripts/migrate-from-supabase.ts` + `backend/src/migration/`
 
@@ -189,3 +189,14 @@ Datos de Lovable Live: 9 usuarios (9 con hash bcrypt, ninguno en plan B), 193 cl
 - **Roles dobles:** `admin@adoors.com` y `jorgeaacostaf@gmail.com` tienen ADMIN + DIRECTOR. **Decidido (2026-11-29):** `admin@adoors.com` → **SUPERADMIN** (`--role admin@adoors.com=SUPERADMIN`), Jorge → **DIRECTOR** (prioridad natural), Jessica → **ADMIN**.
 - **Archivos:** Storage tiene 568 (252 MB; evidencias 482, documentos_cotizaciones 69, catalogos_digitales 14, cotizaciones-clientes 3). La base referencia **437** y los 437 existen. Los 131 restantes no los referencia ningún registro (huérfanos de registros reemplazados o borrados): se descargan como respaldo pero **no se suben** al bucket nuevo. El "496" de antes era del conteo del 2026-11-23.
 - El e2e contra Postgres no se re-ejecutó con el cambio de `--hashes`.
+
+---
+
+## 12 · Resultado de la corrida real (2026-11-30, producción en Railway)
+
+Aplicada con `NODE_ENV=prod pnpm migrate:supabase migration-data/export.json --hashes migration-data/hashes.json --apply`. Conteos origen = migrados (9 usuarios, 193 clientes, 138 órdenes, 45 costos, 29 levantamientos, 63 evidencias, 1 abono, 13 documentos, 3 cotizaciones, 563 historial), 0 advertencias. Los 437 archivos referenciados están en el bucket de producción con el tamaño correcto (`pnpm upload:files`).
+
+- **Superadmin de arranque:** al desplegar con `SUPERADMIN_*` en las variables de Railway la app creó `superadmin@adoors.local`. Se borró y se quitaron esas variables. **Para próximas corridas: migrar los datos antes del primer despliegue y no definir `SUPERADMIN_*` en producción.**
+- **Fotos HEIC:** 48 evidencias migradas venían en `.heic` (no se ven fuera de Safari). Se convirtieron a JPG (`sips`, lado mayor 1600, calidad 82) y `scripts/heic-to-jpg-keys.ts` subió los JPG y cambió las claves en `installation_evidence`. Los `.heic` originales siguen en S3 (se pueden borrar). Las fotos nuevas ya se comprimen a WebP en el navegador.
+
+- **Roles corregidos (2026-11-30):** `admin@adoors.com` pasó a SUPERADMIN después de la corrida, como se decidió en §11.

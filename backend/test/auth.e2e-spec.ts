@@ -151,6 +151,9 @@ describe('Auth y personal (e2e)', () => {
       await seller.get('/api/auth/me').expect(401); // su sesión murió al momento
       await request(server()).post('/api/auth/login').set(CSRF).send({ email: 'borrar@adoors.test', password: 'pista-azul-1' }).expect(401);
       expect((await root.get('/api/users?search=borrar@adoors.test')).body.total).toBe(0);
+      // Lo que manda la pantalla Personal: deleted=false debe listar activos (antes pedía los eliminados y salía vacía)
+      expect((await root.get('/api/users?deleted=false&search=borrar@adoors.test').expect(200)).body.total).toBe(0);
+      expect((await root.get('/api/users?deleted=false').expect(200)).body.total).toBeGreaterThan(0);
       const deleted = (await root.get('/api/users?deleted=true&search=borrar@adoors.test').expect(200)).body;
       expect(deleted.total).toBe(1);
       expect(deleted.items[0].deletedAt).toBeTruthy();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { MessageCircle, Phone } from '@lucide/vue';
+import { FileText, MessageCircle, Phone } from '@lucide/vue';
 import ordersApi, { type HistoryEntry, type Order } from '@/api/orders';
 import usersApi, { type StaffUser } from '@/api/users';
 import { errorMessage } from '@/api/api';
@@ -22,6 +22,7 @@ import CostStructure from '@/components/finance/CostStructure.vue';
 import OrderSurvey from '@/components/survey/OrderSurvey.vue';
 import OrderEvidence from '@/components/evidence/OrderEvidence.vue';
 import { useAsync } from '@/composables/useAsync';
+import { openFile } from '@/composables/useFiles';
 import { useNotify } from '@/composables/useNotify';
 import { useSessionStore } from '@/stores/session';
 import { ROLE_LABEL } from '@/router/nav';
@@ -92,6 +93,16 @@ const save = async () => {
 
 // ───────────── etapa ─────────────
 const targets = computed(() => (order.value && !props.readonly ? moveTargetsFor(session.role, order.value.status) : []));
+/** Cotización PDF de la orden (migrada de la plataforma anterior): URL firmada de 5 minutos. */
+const viewQuote = async () => {
+  if (!order.value?.quotePdfKey) return;
+  try {
+    await openFile(order.value.quotePdfKey);
+  } catch (e) {
+    notify.error(errorMessage(e, 'No se pudo abrir la cotización'));
+  }
+};
+
 const rejecting = ref(false);
 const moving = ref(false);
 const moveKey = ref(0);
@@ -269,6 +280,10 @@ const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1
               <dt class="text-muted-foreground">Comisión</dt><dd>{{ formatMXN(order.sellerCommission) }} · {{ order.commissionPaid ? 'Pagada' : 'Pendiente' }}</dd>
             </template>
             <template v-if="isOps"><dt class="text-muted-foreground">Costos</dt><dd>{{ order.costsRecorded ? 'Capturados' : 'Faltan por capturar' }}</dd></template>
+            <template v-if="order.quotePdfKey">
+              <dt class="text-muted-foreground">Cotización</dt>
+              <dd><Button size="sm" variant="outline" @click="viewQuote"><FileText aria-hidden="true" /> Ver cotización (PDF)</Button></dd>
+            </template>
           </dl>
         </section>
 
