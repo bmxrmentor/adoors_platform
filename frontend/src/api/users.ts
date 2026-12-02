@@ -27,10 +27,10 @@ export default {
   list(params: { role?: Role; status?: string; search?: string; deleted?: boolean; page?: number; limit?: number } = {}) {
     return api.get<StaffList>(resource, { params });
   },
-  create(payload: { fullName: string; email: string; phone?: string; role: Role }) {
+  create(payload: { fullName: string; email: string; phone?: string; role: Role; password?: string }) {
     return api.post<StaffUser>(resource, payload);
   },
-  update(id: string, payload: Partial<{ fullName: string; phone: string; role: Role; status: 'ACTIVE' | 'DISABLED' }>) {
+  update(id: string, payload: Partial<{ fullName: string; phone: string; role: Role; status: 'ACTIVE' | 'DISABLED'; password: string }>) {
     return api.patch<StaffUser>(`${resource}/${id}`, payload);
   },
   remove(id: string) {

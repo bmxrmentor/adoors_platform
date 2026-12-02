@@ -1,10 +1,12 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
+import * as bcrypt from 'bcrypt';
 import { Brackets, Repository } from 'typeorm';
 import { UserEntity } from '../entities/user.entity';
 import { ROLES } from '../../constants/roles';
-import { PASSWORD_TOKEN_PURPOSE, USER_STATUS } from '../../constants/users';
+import { BCRYPT_COST, PASSWORD_TOKEN_PURPOSE, USER_STATUS } from '../../constants/users';
+import { CLEAN_LOCK } from '../../utils/lockout';
 import { CreateStaffDto, ListUsersQuery, UpdateMeDto, UpdateStaffDto } from '../dto/user.dto';
 import { PasswordTokensService } from './password-tokens.service';
 import { MAILER, Mailer } from '../../mail/mailer';
@@ -93,16 +95,21 @@ export class UsersService {
     return { items: items.map(toStaffUser), total, page, limit };
   }
 
-  /** Alta de personal: sin contraseña, con correo de invitación (72 h). */
+  /**
+   * Alta de personal. Con `password` (la fija Administración) la cuenta nace activa y entra de inmediato, sin
+   * correo; sin ella, queda sin contraseña y se manda la invitación por correo (72 h).
+   */
   async createStaff(dto: CreateStaffDto, actor: Actor) {
     const block = roleChangeBlock(actor, { id: null, role: null }, dto.role);
     if (block) throw new BadRequestException(block);
     if (await this.emailExists(dto.email)) throw new ConflictException('Ya hay una cuenta con ese correo');
+    const passwordHash = dto.password ? await bcrypt.hash(dto.password, BCRYPT_COST) : null;
     const user = await this.userRepo.save(
-      this.userRepo.create({ fullName: dto.fullName, email: dto.email, phone: dto.phone ?? null, role: dto.role, passwordHash: null }),
+      this.userRepo.create({ fullName: dto.fullName, email: dto.email, phone: dto.phone ?? null, role: dto.role, passwordHash }),
     );
-    await this.sendInvite(user);
-    return toStaffUser({ ...user, passwordHash: null } as UserEntity);
+    if (!passwordHash) await this.sendInvite(user);
+    // Nunca se devuelve la contraseña ni su hash: solo se marca si ya tiene una
+    return toStaffUser({ ...user, passwordHash: passwordHash ? 'set' : null } as UserEntity);
   }
 
   async resendInvite(id: string) {
@@ -130,13 +137,18 @@ export class UsersService {
     if (dto.phone !== undefined) patch.phone = dto.phone || null;
     if (dto.role !== undefined) patch.role = dto.role;
     if (dto.status !== undefined) patch.status = dto.status;
+    // Contraseña nueva puesta por Administración: quita el bloqueo por intentos y (abajo) cierra sus sesiones
+    if (dto.password) {
+      patch.passwordHash = await bcrypt.hash(dto.password, BCRYPT_COST);
+      Object.assign(patch, CLEAN_LOCK);
+    }
     if (Object.keys(patch).length) await this.userRepo.update(id, patch);
     // Un instalador desactivado (o que deja de serlo) no se queda con órdenes asignadas
     if (user.role === ROLES.INSTALLER && (dto.status === USER_STATUS.DISABLED || (dto.role !== undefined && dto.role !== ROLES.INSTALLER))) {
       await this.userRepo.manager.query('UPDATE orders SET "installerId" = NULL WHERE "installerId" = $1', [id]);
     }
-    // Desactivar o cambiar de rol cierra sus sesiones al momento
-    if (dto.status === USER_STATUS.DISABLED || (dto.role !== undefined && dto.role !== user.role)) {
+    // Desactivar, cambiar de rol o cambiar la contraseña cierra sus sesiones al momento
+    if (dto.password || dto.status === USER_STATUS.DISABLED || (dto.role !== undefined && dto.role !== user.role)) {
       await this.revokeSessions(id);
     }
     return toStaffUser({ ...user, ...patch } as UserEntity);

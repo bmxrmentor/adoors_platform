@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
-import { UserPlus } from '@lucide/vue';
+import { computed, ref } from 'vue';
+import { Pencil, UserPlus } from '@lucide/vue';
 import usersApi, { type StaffUser } from '@/api/users';
 import { errorMessage } from '@/api/api';
 import type { Role } from '@/api/types';
@@ -13,16 +13,13 @@ import { formatRelative } from '@/utils/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import ErrorState from '@/components/ui/ErrorState.vue';
-import Field from '@/components/ui/Field.vue';
 import LoadingButton from '@/components/ui/LoadingButton.vue';
-import NativeSelect from '@/components/ui/NativeSelect.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
-import ResponsiveModal from '@/components/ui/ResponsiveModal.vue';
+import StaffFormModal from '@/components/staff/StaffFormModal.vue';
 
 const session = useSessionStore();
 const notify = useNotify();
@@ -42,25 +39,16 @@ const MANAGEABLE: Record<Role, Role[]> = {
 const manageable = computed(() => MANAGEABLE[session.role ?? 'SELLER']);
 const canManage = (u: StaffUser) => manageable.value.includes(u.role) && u.id !== session.user?.id;
 
-const open = ref(false);
-const sending = ref(false);
-const formError = ref<string | null>(null);
-const form = reactive({ fullName: '', email: '', phone: '', role: 'SELLER' as Role });
-
-const invite = async () => {
-  formError.value = null;
-  sending.value = true;
-  try {
-    await usersApi.create({ fullName: form.fullName, email: form.email, phone: form.phone || undefined, role: form.role });
-    open.value = false;
-    Object.assign(form, { fullName: '', email: '', phone: '', role: 'SELLER' });
-    notify.success('Invitación enviada');
-    await reload();
-  } catch (e) {
-    formError.value = errorMessage(e);
-  } finally {
-    sending.value = false;
-  }
+// Un solo formulario para alta (user = null) y edición
+const formOpen = ref(false);
+const editingUser = ref<StaffUser | null>(null);
+const openCreate = () => {
+  editingUser.value = null;
+  formOpen.value = true;
+};
+const openEdit = (u: StaffUser) => {
+  editingUser.value = u;
+  formOpen.value = true;
 };
 
 const act = async (fn: () => Promise<unknown>, ok: string) => {
@@ -104,9 +92,9 @@ const toggleDeleted = async (value: boolean) => {
 </script>
 
 <template>
-  <PageHeader title="Personal" description="Vendedores, instaladores y administración. Cada persona entra con una invitación por correo.">
+  <PageHeader title="Personal" description="Vendedores, instaladores y administración. Tú les pones su contraseña o les mandas una invitación por correo.">
     <template #action>
-      <Button @click="open = true"><UserPlus aria-hidden="true" /> Invitar persona</Button>
+      <Button @click="openCreate"><UserPlus aria-hidden="true" /> Nueva persona</Button>
     </template>
   </PageHeader>
 
@@ -122,8 +110,8 @@ const toggleDeleted = async (value: boolean) => {
 
   <ErrorState v-else-if="error" :message="error" @retry="reload" />
 
-  <EmptyState v-else-if="isEmpty" :title="showDeleted ? 'No hay usuarios eliminados' : 'Aún no hay personal'" :description="showDeleted ? undefined : 'Invita a la primera persona para que entre al portal.'">
-    <template v-if="!showDeleted" #action><Button @click="open = true">Invitar persona</Button></template>
+  <EmptyState v-else-if="isEmpty" :title="showDeleted ? 'No hay usuarios eliminados' : 'Aún no hay personal'" :description="showDeleted ? undefined : 'Agrega a la primera persona para que entre al portal.'">
+    <template v-if="!showDeleted" #action><Button @click="openCreate">Nueva persona</Button></template>
   </EmptyState>
 
   <ul v-else class="grid gap-3 md:grid-cols-2">
@@ -133,6 +121,7 @@ const toggleDeleted = async (value: boolean) => {
           <div class="min-w-0">
             <h2 class="t-h3 truncate">{{ u.fullName }}</h2>
             <p class="t-body-sm truncate text-muted-foreground">{{ u.email }}</p>
+            <p v-if="u.phone" class="t-body-sm text-muted-foreground"><a :href="`tel:${u.phone}`" class="underline-offset-4 hover:underline">{{ u.phone }}</a></p>
           </div>
           <Badge variant="secondary" class="shrink-0">{{ ROLE_LABEL[u.role] }}</Badge>
         </div>
@@ -147,6 +136,7 @@ const toggleDeleted = async (value: boolean) => {
             <LoadingButton variant="outline" writes @click="restore(u)">Restaurar</LoadingButton>
           </template>
           <template v-else>
+            <Button variant="outline" @click="openEdit(u)"><Pencil aria-hidden="true" /> Editar</Button>
             <LoadingButton v-if="u.invitePending" variant="outline" writes @click="resend(u)">Reenviar invitación</LoadingButton>
             <LoadingButton :variant="u.status === 'ACTIVE' ? 'ghost' : 'outline'" writes @click="toggle(u)">{{ u.status === 'ACTIVE' ? 'Desactivar' : 'Reactivar' }}</LoadingButton>
             <LoadingButton variant="ghost" class="text-destructive" writes @click="remove(u)">Eliminar</LoadingButton>
@@ -156,19 +146,5 @@ const toggleDeleted = async (value: boolean) => {
     </li>
   </ul>
 
-  <ResponsiveModal v-model:open="open" title="Invitar persona" description="Le llega un correo para crear su contraseña. El enlace vence en 72 horas.">
-    <form id="invite-form" class="flex flex-col gap-4" novalidate @submit.prevent="invite">
-      <p v-if="formError" role="alert" class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">{{ formError }}</p>
-      <Field v-slot="{ id }" label="Nombre completo" required><Input :id="id" v-model="form.fullName" autocomplete="off" required /></Field>
-      <Field v-slot="{ id }" label="Correo" required><Input :id="id" v-model="form.email" type="email" inputmode="email" autocomplete="off" required /></Field>
-      <Field v-slot="{ id }" label="Teléfono (opcional)"><Input :id="id" v-model="form.phone" type="tel" inputmode="tel" placeholder="+52 614 123 4567" /></Field>
-      <Field v-slot="{ id }" label="Rol" required>
-        <NativeSelect :id="id" v-model="form.role"><option v-for="r in manageable" :key="r" :value="r">{{ ROLE_LABEL[r] }}</option></NativeSelect>
-      </Field>
-    </form>
-    <template #footer>
-      <Button variant="outline" @click="open = false">Cancelar</Button>
-      <LoadingButton type="submit" form="invite-form" :loading="sending" loading-text="Enviando…">Enviar invitación</LoadingButton>
-    </template>
-  </ResponsiveModal>
+  <StaffFormModal v-model:open="formOpen" :user="editingUser" :roles="manageable" :self-id="session.user?.id" @saved="reload" />
 </template>

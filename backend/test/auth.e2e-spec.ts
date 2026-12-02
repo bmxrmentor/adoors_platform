@@ -6,6 +6,8 @@
  */
 import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import { MAILER } from '../src/mail/mailer';
+import { ConsoleMailer } from '../src/mail/console.mailer';
 import { CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase, tokenFromMail } from './helpers';
 
 describe('Auth y personal (e2e)', () => {
@@ -120,6 +122,80 @@ describe('Auth y personal (e2e)', () => {
       const list = await director.get('/api/users?search=baja@adoors.test').expect(200);
       await director.patch(`/api/users/${list.body.items[0].id}`).set(CSRF).send({ status: 'DISABLED' }).expect(200);
       await seller.get('/api/auth/me').expect(401);
+    });
+  });
+
+  describe('alta con contraseña y contraseña nueva por Administración', () => {
+    const login = (email: string, password: string) => request(server()).post('/api/auth/login').set(CSRF).send({ email, password });
+
+    it('el admin da de alta a un instalador con contraseña: entra de inmediato, sin correo ni invitación pendiente', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const admin = await createStaff(app, root, 'jessica@adoors.test', 'ADMIN');
+      const res = await admin.post('/api/users').set(CSRF)
+        .send({ fullName: 'Edgar Instalador', email: 'edgar@adoors.test', phone: '+52 614 123 4567', role: 'INSTALLER', password: 'clave-nueva-7' })
+        .expect(201);
+      expect(res.body).toMatchObject({ email: 'edgar@adoors.test', role: 'INSTALLER', status: 'ACTIVE', phone: '+526141234567', invitePending: false });
+      expect(JSON.stringify(res.body)).not.toMatch(/clave-nueva-7|passwordHash/);
+      expect(app.get<ConsoleMailer>(MAILER).lastTo('edgar@adoors.test')).toBeUndefined(); // sin invitación
+      const installer = await loginAs(app, { email: 'edgar@adoors.test', password: 'clave-nueva-7' });
+      expect((await installer.get('/api/auth/me').expect(200)).body.user.role).toBe('INSTALLER');
+    });
+
+    it('sin contraseña sigue la invitación por correo, pendiente hasta que la cree', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const res = await root.post('/api/users').set(CSRF).send({ fullName: 'Por Invitar', email: 'invitar@adoors.test', role: 'SELLER' }).expect(201);
+      expect(res.body.invitePending).toBe(true);
+      expect(app.get<ConsoleMailer>(MAILER).lastTo('invitar@adoors.test')).toBeDefined();
+      await login('invitar@adoors.test', 'cualquiera-1').expect(401);
+    });
+
+    it('una contraseña débil se rechaza (400) y no crea la cuenta', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      for (const password of ['corta1', 'sololetrasaquí', '123456789']) {
+        const res = await root.post('/api/users').set(CSRF).send({ fullName: 'Débil', email: 'debil@adoors.test', role: 'SELLER', password }).expect(400);
+        expect(res.body.message.join(' ')).toMatch(/contraseña/);
+      }
+      expect((await root.get('/api/users?search=debil@adoors.test')).body.total).toBe(0);
+    });
+
+    it('el admin no crea Directores ni con contraseña', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const admin = await createStaff(app, root, 'jessica2@adoors.test', 'ADMIN');
+      const res = await admin.post('/api/users').set(CSRF).send({ fullName: 'Otro Director', email: 'dir-pw@adoors.test', role: 'DIRECTOR', password: 'clave-nueva-7' }).expect(400);
+      expect(res.body.message).toMatch(/Solo Dirección/);
+      await login('dir-pw@adoors.test', 'clave-nueva-7').expect(401);
+    });
+
+    it('Administración pone una contraseña nueva: la anterior deja de servir, la sesión abierta muere y se quita el bloqueo', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const seller = await createStaff(app, root, 'bloqueada@adoors.test', 'SELLER', 'clave-vieja-1');
+      for (let i = 0; i < 5; i++) await login('bloqueada@adoors.test', 'mal-intento-9');
+      await login('bloqueada@adoors.test', 'clave-vieja-1').expect(423); // bloqueada
+      const id = (await root.get('/api/users?search=bloqueada@adoors.test')).body.items[0].id;
+
+      await root.patch(`/api/users/${id}`).set(CSRF).send({ password: 'clave-fresca-2' }).expect(200);
+      await seller.get('/api/auth/me').expect(401); // su sesión murió al momento
+      await login('bloqueada@adoors.test', 'clave-vieja-1').expect(401);
+      await login('bloqueada@adoors.test', 'clave-fresca-2').expect(201); // ya no está bloqueada
+    });
+
+    it('el admin no cambia la contraseña de un Director; una contraseña débil → 400', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const admin = await createStaff(app, root, 'jessica3@adoors.test', 'ADMIN');
+      await createStaff(app, root, 'dir-pass@adoors.test', 'DIRECTOR', 'clave-dir-1');
+      const dirId = (await root.get('/api/users?search=dir-pass@adoors.test')).body.items[0].id;
+      await admin.patch(`/api/users/${dirId}`).set(CSRF).send({ password: 'clave-robada-3' }).expect(400);
+      await login('dir-pass@adoors.test', 'clave-dir-1').expect(201); // la suya sigue igual
+      await login('dir-pass@adoors.test', 'clave-robada-3').expect(401);
+      await root.patch(`/api/users/${dirId}`).set(CSRF).send({ password: 'debil' }).expect(400);
+    });
+
+    it('el vendedor no puede dar de alta ni cambiar contraseñas (401)', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const seller = await createStaff(app, root, 'sin-poder@adoors.test', 'SELLER');
+      await seller.post('/api/users').set(CSRF).send({ fullName: 'X', email: 'x@adoors.test', role: 'SELLER', password: 'clave-nueva-7' }).expect(401);
+      const id = (await root.get('/api/users?search=sin-poder@adoors.test')).body.items[0].id;
+      await seller.patch(`/api/users/${id}`).set(CSRF).send({ password: 'clave-nueva-7' }).expect(401);
     });
   });
 

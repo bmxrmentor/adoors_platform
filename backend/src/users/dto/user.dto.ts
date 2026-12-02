@@ -3,7 +3,7 @@ import { Transform } from 'class-transformer';
 import { IsBoolean, IsEmail, IsEnum, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { ROLES } from '../../constants/roles';
 import { USER_STATUS } from '../../constants/users';
-import { E164_REGEX, normalizeEmail, normalizeName, normalizePhone } from '../../utils/identity';
+import { E164_REGEX, PASSWORD_MESSAGE, PASSWORD_REGEX, normalizeEmail, normalizeName, normalizePhone } from '../../utils/identity';
 
 const toEmail = ({ value }) => (typeof value === 'string' ? normalizeEmail(value) : value);
 const toName = ({ value }) => (typeof value === 'string' ? normalizeName(value) : value);
@@ -31,6 +31,12 @@ export class CreateStaffDto {
   @ApiProperty({ enum: ROLES })
   @IsEnum(ROLES)
   role: ROLES;
+
+  @ApiPropertyOptional({ description: 'Contraseña inicial fijada por Administración. Sin ella se manda la invitación por correo.' })
+  @IsOptional()
+  @IsString()
+  @Matches(PASSWORD_REGEX, { message: PASSWORD_MESSAGE })
+  password?: string;
 }
 
 export class UpdateStaffDto {
@@ -56,6 +62,12 @@ export class UpdateStaffDto {
   @IsOptional()
   @IsEnum(USER_STATUS)
   status?: USER_STATUS;
+
+  @ApiPropertyOptional({ description: 'Contraseña nueva fijada por Administración: cierra sus sesiones y quita el bloqueo.' })
+  @IsOptional()
+  @IsString()
+  @Matches(PASSWORD_REGEX, { message: PASSWORD_MESSAGE })
+  password?: string;
 }
 
 export class UpdateMeDto {
