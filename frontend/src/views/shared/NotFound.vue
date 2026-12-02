@@ -9,6 +9,6 @@ import AppLogo from '@/components/ui/AppLogo.vue';
     <AppLogo tone="light" />
     <h1 class="t-h1">Esa página no existe</h1>
     <p class="text-on-navy/80">Revisa la dirección o vuelve al inicio.</p>
-    <Button as-child><RouterLink to="/">Ir al inicio</RouterLink></Button>
+    <Button as-child><RouterLink to="/portal">Ir al inicio</RouterLink></Button>
   </div>
 </template>

@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import AppLogo from '@/components/ui/AppLogo.vue';
 import SidebarNav from '@/components/layout/SidebarNav.vue';
 import PendingPaymentsBanner from '@/components/payments/PendingPaymentsBanner.vue';
+import InstallAppBanner from '@/components/layout/InstallAppBanner.vue';
 import { useNavCountsStore } from '@/stores/navCounts';
 import { useSessionStore } from '@/stores/session';
 import { useBreakpoint } from '@/composables/useBreakpoint';
@@ -81,7 +82,8 @@ const logout = async () => {
       </SheetContent>
     </Sheet>
 
-    <main id="main" class="mx-auto w-full max-w-[var(--max-content)] px-4 py-6 sm:px-6 md:ml-[var(--sidebar-w)] md:w-[calc(100%-var(--sidebar-w))] md:max-w-none md:px-8 md:py-8">
+    <main id="main" class="mx-auto w-full max-w-[var(--max-content)] px-4 py-6 sm:px-6 md:ml-[var(--sidebar-w)] md:w-[calc(100%-var(--sidebar-w))] md:max-w-none md:px-8 md:py-8 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <InstallAppBanner />
       <PendingPaymentsBanner v-if="session.isOperations" />
       <RouterView />
     </main>

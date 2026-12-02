@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { router } from './index';
 
 describe('rutas', () => {
-  it('la raíz "/" es el inicio del portal (redirige por rol), no el layout de acceso vacío', () => {
-    const r = router.resolve('/');
-    expect(r.matched.some((m) => m.name === 'home')).toBe(true);
-    expect(r.meta.public).toBeFalsy();
+  it('la raíz "/" es el sitio público (con o sin sesión) y /portal es el inicio del portal (redirige por rol)', () => {
+    const site = router.resolve('/');
+    expect(site.name).toBe('landing');
+    expect(site.meta.public).toBe(true);
+    const portal = router.resolve('/portal');
+    expect(portal.matched.some((m) => m.name === 'home')).toBe(true);
+    expect(portal.meta.public).toBeFalsy();
   });
 
   it('login, olvidé y restablecer son públicos y cargan su vista', () => {

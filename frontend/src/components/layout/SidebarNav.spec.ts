@@ -64,6 +64,18 @@ describe('globos del menú', () => {
   });
 });
 
+describe('Volver al sitio web', () => {
+  it('está al pie del menú de todos los roles y lleva al sitio público (/)', async () => {
+    for (const role of ['SUPERADMIN', 'ADMIN', 'SELLER', 'INSTALLER'] as Role[]) {
+      document.body.innerHTML = '';
+      const { el } = await mountNav(role);
+      const link = [...el.querySelectorAll('a')].find((a) => a.textContent?.includes('Volver al sitio web'));
+      expect(link, role).toBeTruthy();
+      expect(link!.getAttribute('href')).toBe('/');
+    }
+  });
+});
+
 describe('store navCounts', () => {
   it('refresh guarda lo que cuenta el servidor y reset lo limpia', async () => {
     setActivePinia(createPinia());

@@ -162,3 +162,64 @@ No aplica (sin vistas); sí hay una página pública mínima "Servicio en manten
 - [ ] **Quién paga y administra** el hosting y la cuenta de AWS (hoy el bucket está en la cuenta de BMX).
 - [ ] **Fecha y hora del corte** y duración del periodo de espera (propuesta: 2 semanas).
 - [ ] ¿Quién conserva el respaldo cifrado final y cuánto tiempo? → *Propuesta: 12 meses, fuera del hosting.*
+
+---
+
+## 08 · Corte del 2026-12-02 (arranca 17:30)
+
+Lista corta para hoy, con los comandos exactos. Se corre desde `backend/` y usa `backend/.prod.env` (`NODE_ENV=prod`). **Lo que se capture en la plataforma nueva antes del corte se pierde**: la base se vacía y se vuelve a migrar. Cualquier usuario de prueba se crea **después**.
+
+### Antes de las 17:30
+- [ ] `git push` y que Railway termine el despliegue en verde (trae la landing en `/`, el alta de usuarios, la agenda del instalador y una migración de una columna).
+- [ ] **Resend (cuenta de bmxmentor):** dominio `mail.adoors.com.mx` verificado (SPF/DKIM/DMARC en GoDaddy) y en Railway `MAIL_DRIVER=resend`, `RESEND_API_KEY`, `MAIL_FROM="Adoors <no-responder@mail.adoors.com.mx>"`. Probar "Olvidé mi contraseña" a un correo real.
+- [ ] Railway: **no** definir `SUPERADMIN_*`; `APP_URL=https://adoors.com.mx` (con `https`).
+- [ ] CORS del bucket aplicado con `backend/scripts/aws/cors.json` (si no, las fotos nuevas no suben desde el dominio).
+- [ ] Bajar el TTL del DNS de `adoors.com.mx` a 300 s en GoDaddy. **No tocar** los `MX` ni los `TXT` de Hostinger.
+
+### A las 17:30
+1. **Congelar Lovable:** avisar al equipo (Jessica, Marcia, Fabricio, Edgar, Israel, Martín) que desde ahora nadie captura ahí.
+2. **Exportar de nuevo** desde Lovable Cloud (`export.json`, `hashes.json`, `storage.json`; `migracion-desde-lovable.md` §06) y **bajar los archivos nuevos** con el script de navegador a `backend/migration-data/files/`.
+3. **Respaldo y vaciado de la base de producción** (pausa antes el servicio en Railway):
+   ```bash
+   set -a; source <(grep -E '^(DB_HOST|DB_PORT|DB_USER|DB_PASSWORD|DB_NAME)=' .prod.env); set +a
+   export PGPASSWORD="$DB_PASSWORD" PGSSLMODE=require
+   pg_dump -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -Fc -f ~/Documents/adoors-antes-del-corte-$(date +%F).dump
+   psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+   NODE_ENV=prod pnpm m:run
+   ```
+4. **Ensayo y reporte** (no escribe). Revisar conteos, advertencias y la utilidad:
+   ```bash
+   NODE_ENV=prod pnpm migrate:supabase migration-data/export.json --hashes migration-data/hashes.json --role admin@adoors.com=SUPERADMIN
+   ```
+   > **No olvidar `--role admin@adoors.com=SUPERADMIN`**: en la corrida anterior faltó y hubo que corregirlo a mano. Jorge queda DIRECTOR y Jessica ADMIN (decidido el 2026-11-29).
+5. **Aplicar:** el mismo comando con `--apply` al final. Debe terminar con `✓ MIGRACIÓN APLICADA`.
+6. **Archivos a S3** (reanudable; primero el ensayo, que debe decir todos presentes en disco):
+   ```bash
+   NODE_ENV=prod pnpm upload:files migration-data/export.json.files.json migration-data/files
+   NODE_ENV=prod pnpm upload:files migration-data/export.json.files.json migration-data/files --apply
+   ```
+7. **Fotos HEIC** (si el export trae `.heic`; los navegadores distintos de Safari no las muestran):
+   ```bash
+   python3 scripts/convert-heic.py migration-data/export.json.files.json migration-data/files migration-data/jpg
+   NODE_ENV=prod pnpm exec ts-node -r tsconfig-paths/register scripts/heic-to-jpg-keys.ts migration-data/jpg            # ensayo
+   NODE_ENV=prod pnpm exec ts-node -r tsconfig-paths/register scripts/heic-to-jpg-keys.ts migration-data/jpg --apply
+   NODE_ENV=prod pnpm exec ts-node -r tsconfig-paths/register scripts/delete-heic-originals.ts migration-data/export.json.files.json --apply
+   ```
+8. **Reanudar el servicio** en Railway y verificar (ver abajo).
+9. **DNS al final**, cuando todo lo anterior esté verificado: en GoDaddy, raíz y `www` pasan de `185.158.133.1` (Lovable) a Railway; Lovable se conserva en `anterior.adoors.com.mx` o su URL `*.lovable.app`.
+
+### Verificación (antes de mover el DNS)
+- [ ] `GET /api/health` → `200`. `GET /` muestra el sitio público y `/portal` lleva al login.
+- [ ] Conteos del reporte = origen (usuarios, clientes, órdenes, costos, abonos, documentos, cotizaciones).
+- [ ] Roles: `admin@adoors.com` SUPERADMIN, Jorge DIRECTOR, Jessica ADMIN. Ningún `@adoors.local`.
+- [ ] Entra con su contraseña de siempre un usuario de cada rol; el vendedor solo ve lo suyo y el instalador solo su agenda.
+- [ ] Una orden con evidencia (fotos), una con cotización PDF y un documento abren.
+- [ ] "Olvidé mi contraseña" llega por correo.
+- [ ] Una foto nueva sube desde el dominio (CORS).
+- [ ] Instalar la app en un celular (ver `frontend-y-sistema-de-diseno.md`, PWA).
+
+### Reversa
+Antes de mover el DNS no hay nada que revertir: Lovable sigue intacto y la base nueva se puede vaciar de nuevo. Con el respaldo `adoors-antes-del-corte-<fecha>.dump` se restaura el estado previo: `pg_restore -d <base> --clean --no-owner <archivo>`. Después del DNS, si algo grave aparece, se devuelve el registro `A` a `185.158.133.1` (por eso el TTL de 300 s). **No apagar ni borrar Lovable hoy.**
+
+### Pendiente fuera de este corte
+- **Ligas de cotización ya mandadas por WhatsApp.** En Lovable eran URLs públicas de Supabase Storage (`documentos_cotizaciones`), no de `adoors.com.mx`. Dejan de abrir cuando se apague ese proyecto. Qué hacer con ellas se decide cuando se vea el formato real de una liga mandada.

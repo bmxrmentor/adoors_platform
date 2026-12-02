@@ -40,7 +40,8 @@ import { CsrfGuard } from './auth/guards/csrf.guard';
       exclude: ['/api/{*path}', '/docs{*path}', '/api-json'],
       serveStaticOptions: {
         setHeaders: (res, path) => {
-          if (path.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+          // El service worker y el manifiesto deben revalidarse siempre: si no, una versión vieja se queda días en el celular
+          if (/(index\.html|sw\.js|manifest\.webmanifest)$/.test(path)) res.setHeader('Cache-Control', 'no-cache');
         },
       },
     }),

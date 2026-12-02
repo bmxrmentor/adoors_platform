@@ -1,0 +1,20 @@
+{
+  "id": "/portal",
+  "name": "Adoors · Portal operativo",
+  "short_name": "Adoors",
+  "description": "Portal operativo de Adoors: órdenes, agenda de instalaciones, abonos y seguimiento.",
+  "lang": "es-MX",
+  "dir": "ltr",
+  "start_url": "/portal",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A1A5C",
+  "theme_color": "#0A1A5C",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

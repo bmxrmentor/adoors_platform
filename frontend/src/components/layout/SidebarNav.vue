@@ -47,6 +47,8 @@ const badgeText = (n: number) => (n > 99 ? '99+' : String(n));
       </section>
     </nav>
 
+    <RouterLink to="/" class="shrink-0 px-3 text-sm text-on-navy/70 transition-colors [@media(hover:hover)]:hover:text-on-navy" @click="$emit('navigate')">← Volver al sitio web</RouterLink>
+
     <div class="flex shrink-0 items-center gap-3 rounded-2xl bg-white/5 p-3">
       <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-arena font-semibold text-navy-deep" aria-hidden="true">{{ initials(session.user?.fullName ?? '') }}</span>
       <div class="min-w-0 flex-1">

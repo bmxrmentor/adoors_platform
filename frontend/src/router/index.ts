@@ -10,13 +10,19 @@ const DIRECTION: Role[] = ['SUPERADMIN', 'DIRECTOR'];
 const pending = (title: string, spec: string) => ({ title, spec });
 
 const routes: RouteRecordRaw[] = [
-  // El portal va PRIMERO: ambos layouts cuelgan de '/', y si el de acceso fuera primero, '/' mostraría
-  // su tarjeta vacía (sin hijo) en vez de mandar a cada rol a su inicio.
+  // Sitio público de Adoors (adoors.com.mx): se ve con o sin sesión. El portal del personal entra por /portal.
+  { path: '/', name: 'landing', component: () => import('@/views/public/Landing.vue'), meta: { public: true } },
+
+  // El portal va ANTES que el de acceso: ambos layouts cuelgan de '/', y si el de acceso fuera primero, una ruta
+  // sin hijo mostraría su tarjeta vacía en vez de mandar a cada rol a su inicio.
   {
     path: '/',
     component: () => import('@/layouts/PortalLayout.vue'),
     children: [
-      { path: '', name: 'home', redirect: () => HOME[useSessionStore().role ?? 'SELLER'] },
+      // Entrada del portal (la usan la app instalada y "Acceso del personal"): cada rol va a su inicio
+      // El destino lo decide el guard (no un `redirect` de la ruta): así, sin sesión, el login no recibe un `next`
+      // de otro rol y, con sesión, cada uno cae en SU inicio sin avisos de "no tienes acceso".
+      { path: 'portal', name: 'home', component: { render: () => null } },
 
       // Detalle de una orden como página: es lo que se abre en celular en lugar del modal. El permiso de
       // cada orden lo valida el backend (lo ajeno responde 404); aquí solo quien opera o vende.
@@ -83,9 +89,9 @@ router.beforeEach(async (to) => {
   // `to.meta` ya trae la meta de la ruta padre mezclada; `matched[i].meta` no (el hijo no la hereda)
   const isPublic = !!to.meta.public;
   if (!session.isAuthenticated) {
-    return isPublic ? true : { name: 'login', query: to.fullPath !== '/' ? { next: to.fullPath } : {} };
+    return isPublic ? true : { name: 'login', query: to.fullPath !== '/portal' ? { next: to.fullPath } : {} };
   }
-  if (to.name === 'login' || to.name === 'forgot') return HOME[session.role!];
+  if (to.name === 'login' || to.name === 'forgot' || to.name === 'home') return HOME[session.role!];
 
   const roles = to.meta.roles as Role[] | undefined;
   if (roles && !roles.includes(session.role!)) return { path: HOME[session.role!], query: { denied: '1' } };

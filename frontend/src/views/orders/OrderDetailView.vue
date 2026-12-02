@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { ArrowLeft } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import OrderDetailActions from '@/components/orders/OrderDetailActions.vue';
 import OrderDetailBody from '@/components/orders/OrderDetailBody.vue';
+import { useGoBack } from '@/composables/useGoBack';
 import { useOrderDetail } from '@/composables/useOrderDetail';
-import { HOME } from '@/router/nav';
-import { useSessionStore } from '@/stores/session';
 
 /**
  * Detalle de una orden como página completa (ruta `/orders/:id`). Es lo que se abre en celular en lugar del
@@ -15,8 +14,7 @@ import { useSessionStore } from '@/stores/session';
  * de acciones pegada al fondo. `?readonly=1` lo deja de solo lectura (vistas de Dirección).
  */
 const route = useRoute();
-const router = useRouter();
-const session = useSessionStore();
+const { goBack: back } = useGoBack();
 
 const orderId = computed(() => String(route.params.id));
 const detail = useOrderDetail({
@@ -25,11 +23,6 @@ const detail = useOrderDetail({
   active: computed(() => true),
 });
 
-/** Vuelve a donde estabas; si se entró directo por el enlace, al inicio del rol. */
-const back = () => {
-  if (window.history.state?.back) router.back();
-  else router.replace(HOME[session.role!]);
-};
 const title = computed(() => (detail.order ? `${detail.order.folio} · ${detail.order.client.businessName}` : 'Orden'));
 </script>
 
@@ -46,7 +39,7 @@ const title = computed(() => (detail.order ? `${detail.order.folio} · ${detail.
     <OrderDetailBody :detail="detail" />
 
     <!-- Acciones: pegadas al fondo mientras se hace scroll (sticky, no fixed) -->
-    <div v-if="detail.canEdit" class="sticky bottom-0 -mx-4 flex gap-2 border-t bg-background px-4 py-3 sm:-mx-6 sm:px-6 [&>*]:flex-1">
+    <div v-if="detail.canEdit" class="sticky bottom-0 -mx-4 flex gap-2 border-t bg-background px-4 py-3 sm:-mx-6 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>*]:flex-1">
       <OrderDetailActions :detail="detail" @close="back" />
     </div>
   </div>

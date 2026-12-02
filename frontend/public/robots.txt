@@ -1,0 +1,14 @@
+# Sitio público de Adoors: solo la página principal se indexa. El portal del personal no.
+User-agent: *
+Allow: /$
+Disallow: /api/
+Disallow: /portal
+Disallow: /login
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /admin/
+Disallow: /director/
+Disallow: /seller/
+Disallow: /installer/
+Disallow: /me/
+Disallow: /orders/

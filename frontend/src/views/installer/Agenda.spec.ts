@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp, h } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
+import { createMemoryHistory, createRouter } from 'vue-router';
 import type { AgendaItem } from '@/api/evidence';
 
 const item = (over: Partial<AgendaItem>): AgendaItem => ({
@@ -19,9 +20,12 @@ import Agenda from './Agenda.vue';
 const mountAgenda = async () => {
   const pinia = createPinia();
   setActivePinia(pinia);
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/installer/agenda', component: Agenda }] });
+  router.push('/installer/agenda');
+  await router.isReady();
   const el = document.createElement('div');
   document.body.appendChild(el);
-  createApp({ render: () => h(Agenda) }).use(pinia).mount(el);
+  createApp({ render: () => h(Agenda) }).use(pinia).use(router).mount(el);
   for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 30));
   return el;
 };

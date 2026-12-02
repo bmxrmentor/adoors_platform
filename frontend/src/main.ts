@@ -27,3 +27,8 @@ setUnauthorizedHandler(() => {
 });
 
 app.mount('#app');
+
+// App instalada: el service worker da carga rápida y una pantalla propia sin señal (nunca guarda la API; ver public/sw.js)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
