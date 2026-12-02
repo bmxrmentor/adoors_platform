@@ -204,6 +204,7 @@ describe('Levantamientos y evidencias (e2e)', () => {
       await patch(admin, `/api/orders/${today}`, { scheduledAt: at(60_000) });
       await patch(admin, `/api/orders/${tomorrow}`, { scheduledAt: at(26 * 3_600_000) });
       await put(seller1, `/api/orders/${late}/survey`, survey({ sellerNotes: 'Perro en el patio' })).expect(200);
+      await q(`UPDATE orders SET "installerAssignedAt" = now() - interval '5 days'`); // asignaciones viejas: ninguna es "Nueva"
       const r = await installer.get('/api/installer/agenda').expect(200);
       expect(r.body.items.map((i: any) => i.client.businessName)).toEqual(['Atrasada', 'Hoy', 'Mañana', 'Sin fecha']);
       expect(r.body.items.map((i: any) => i.bucket)).toEqual(['LATE', expect.stringMatching(/TODAY|TOMORROW/), expect.stringMatching(/TOMORROW|LATER/), 'UNSCHEDULED']);
@@ -213,6 +214,68 @@ describe('Levantamientos y evidencias (e2e)', () => {
       expect(none).toBeTruthy();
       await seller1.get('/api/installer/agenda').expect(401);
       await request(app.getHttpServer()).get('/api/installer/agenda').expect(401);
+    });
+
+    it('asignaciones nuevas: salen primero con isNew; al llegar o a las 48 h dejan de serlo', async () => {
+      await q(`UPDATE orders SET status = 'PAID'`);
+      const old = await approved('Vieja');
+      const fresh = await approved('Reciente');
+      await patch(admin, `/api/orders/${old}`, { scheduledAt: new Date(Date.now() - 86_400_000).toISOString() });
+      await q(`UPDATE orders SET "installerAssignedAt" = now() - interval '3 days' WHERE id = $1`, [old]);
+      const names = (r: any) => r.body.items.map((i: any) => `${i.client.businessName}:${i.isNew}`);
+
+      // La reciente no tiene fecha y la vieja sí, pero la nueva va arriba
+      expect(names(await installer.get('/api/installer/agenda').expect(200))).toEqual(['Reciente:true', 'Vieja:false']);
+      expect(JSON.stringify((await installer.get('/api/installer/agenda')).body)).not.toMatch(/assignedAt/); // la fecha no sale al cliente
+
+      // Al llegar deja de ser nueva
+      await patch(admin, `/api/orders/${fresh}`, { arrivedAt: new Date().toISOString() }).expect(200);
+      expect(names(await installer.get('/api/installer/agenda').expect(200))).toEqual(['Vieja:false', 'Reciente:false']);
+      await patch(admin, `/api/orders/${fresh}`, { arrivedAt: null }).expect(200);
+      expect(names(await installer.get('/api/installer/agenda').expect(200))).toEqual(['Reciente:true', 'Vieja:false']);
+
+      // A las 48 h deja de serlo
+      await q(`UPDATE orders SET "installerAssignedAt" = now() - interval '49 hours' WHERE id = $1`, [fresh]);
+      expect(names(await installer.get('/api/installer/agenda').expect(200))).toEqual(['Vieja:false', 'Reciente:false']);
+    });
+
+    it('la fecha de asignación la fija solo el servidor: asignar, reasignar y quitar; las migradas no son nuevas', async () => {
+      const id = await newOrder(seller1, 'Asignación');
+      const stamp = async () => (await q('SELECT "installerAssignedAt" AS t FROM orders WHERE id = $1', [id]))[0].t as Date | null;
+      expect(await stamp()).toBeNull();
+
+      await patch(admin, `/api/orders/${id}`, { quotedAmount: 5000, installerId }).expect(200);
+      const first = await stamp();
+      expect(first).toBeInstanceOf(Date);
+      expect(Date.now() - first!.getTime()).toBeLessThan(10_000);
+
+      // Guardar sin cambiar de instalador no reinicia las 48 h
+      await q(`UPDATE orders SET "installerAssignedAt" = now() - interval '30 hours' WHERE id = $1`, [id]);
+      const before = await stamp();
+      await patch(admin, `/api/orders/${id}`, { installerId, notes: 'Misma persona' }).expect(200);
+      expect((await stamp())!.getTime()).toBe(before!.getTime());
+
+      // Otro instalador: se reinicia y a él le sale como nueva
+      const inst2 = (await installer2.get('/api/auth/me')).body.user.id;
+      await post(admin, `/api/orders/${id}/stage`, { status: 'APPROVED' }).expect(201);
+      await patch(admin, `/api/orders/${id}`, { installerId: inst2 }).expect(200);
+      expect(Date.now() - (await stamp())!.getTime()).toBeLessThan(10_000);
+      const agenda2 = (await installer2.get('/api/installer/agenda').expect(200)).body.items.find((i: any) => i.id === id);
+      expect(agenda2).toMatchObject({ isNew: true });
+
+      // Sin instalador se borra; ningún DTO acepta la fecha
+      await patch(admin, `/api/orders/${id}`, { installerId: null }).expect(200);
+      expect(await stamp()).toBeNull();
+      await patch(admin, `/api/orders/${id}`, { installerAssignedAt: new Date().toISOString() }).expect(400);
+    });
+
+    it('una orden ya cerrada no se reabre: terminar otra vez → 409 y sale de la agenda', async () => {
+      const id = await approved('Una sola vez');
+      const key = await upload(installer, 'EVIDENCE_PHOTO', id);
+      await post(installer, `/api/orders/${id}/evidence`, { photoKeys: [key] }).expect(201);
+      const key2 = await upload(installer, 'EVIDENCE_PHOTO', id);
+      await post(installer, `/api/orders/${id}/evidence`, { photoKeys: [key2] }).expect(409);
+      expect((await installer.get('/api/installer/agenda').expect(200)).body.items.map((i: any) => i.id)).not.toContain(id);
     });
 
     it('historial del instalador: lo que ya terminó, sin montos', async () => {

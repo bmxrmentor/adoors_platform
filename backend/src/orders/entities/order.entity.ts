@@ -35,6 +35,10 @@ export class OrderEntity extends BaseEntity {
   @JoinColumn({ name: 'installerId' })
   installer: UserEntity;
 
+  /** Cuándo se asignó el instalador actual. Solo el servidor la fija (nulo en las órdenes migradas). */
+  @Column({ name: 'installerAssignedAt', type: 'timestamptz', nullable: true })
+  installerAssignedAt: Date | null;
+
   @Column({ name: 'requiredService', type: 'text' })
   requiredService: string;
 

@@ -17,6 +17,7 @@ import { forbiddenFields } from './utils/order-permissions';
 import { rejectionBlock, stageTransitionBlock } from './utils/order-transitions';
 import { makeFolio } from './utils/folio';
 import { stalledDays } from './utils/stalled-orders';
+import { PIPELINE_PENDING_STATUSES, SELLER_PENDING_STATUSES } from './utils/pending-orders';
 import { roundMoney, toCents } from '../utils/money';
 import { toOrderView } from './serializers/order.serializer';
 
@@ -102,6 +103,22 @@ export class OrdersService {
   async board(query: ListOrdersQuery, actor: Actor) {
     const orders = await this.filtered(this.baseQuery(actor), query, actor).orderBy('o.stageChangedAt', 'DESC', 'NULLS LAST').take(BOARD_LIMIT).getMany();
     return { items: await this.present(orders, actor) };
+  }
+
+  /**
+   * Globos del menú. `pipeline`: todas las órdenes por atender (solo Administración; `null` para el vendedor).
+   * `mine`: mis prospectos nuevos, sin mantenimientos. Se cuenta en el servidor: el front solo pinta el número.
+   */
+  async pendingCounts(actor: Actor) {
+    const mine = await this.repo.createQueryBuilder('o').leftJoin('o.seller', 's')
+      .where('s.id = :me', { me: actor.id })
+      .andWhere('o.status IN (:...st)', { st: SELLER_PENDING_STATUSES })
+      .andWhere('o.serviceType != :maintenance', { maintenance: SERVICE_TYPE.MAINTENANCE })
+      .getCount();
+    const pipeline = isAdmin(actor.role)
+      ? await this.repo.createQueryBuilder('o').where('o.status IN (:...st)', { st: PIPELINE_PENDING_STATUSES }).getCount()
+      : null;
+    return { pipeline, mine };
   }
 
   /** Órdenes detenidas por encima del límite de su etapa (solo Administración). */
@@ -251,7 +268,11 @@ export class OrdersService {
       }
       if ('installerId' in patch) {
         const installer = patch.installerId ? await this.activeUser(m, patch.installerId as string, 'installer') : null;
-        if ((order.installer?.id ?? null) !== (installer?.id ?? null)) { changes.installerId = { from: order.installer?.id ?? null, to: installer?.id ?? null }; order.installer = installer; }
+        if ((order.installer?.id ?? null) !== (installer?.id ?? null)) {
+          changes.installerId = { from: order.installer?.id ?? null, to: installer?.id ?? null };
+          order.installer = installer;
+          order.installerAssignedAt = installer ? new Date() : null; // solo el servidor la fija
+        }
       }
       if ('commissionPaid' in patch && patch.commissionPaid === true && order.status !== ORDER_STATUS.PAID) {
         throw new ConflictException('La comisión se paga cuando la orden está pagada');

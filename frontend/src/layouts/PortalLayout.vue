@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Menu } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/
 import AppLogo from '@/components/ui/AppLogo.vue';
 import SidebarNav from '@/components/layout/SidebarNav.vue';
 import PendingPaymentsBanner from '@/components/payments/PendingPaymentsBanner.vue';
+import { useNavCountsStore } from '@/stores/navCounts';
 import { useSessionStore } from '@/stores/session';
 import { useBreakpoint } from '@/composables/useBreakpoint';
 import { useNotify } from '@/composables/useNotify';
@@ -19,6 +20,22 @@ const notify = useNotify();
 const online = useOnline();
 const { isDesktop } = useBreakpoint();
 const drawer = ref(false);
+const navCounts = useNavCountsStore();
+
+// Globos del menú: al entrar, cada 60 s y al cambiar de pantalla (para que se actualicen tras mover una orden).
+// El instalador no tiene globos.
+const REFRESH_MS = 60_000;
+let timer: ReturnType<typeof setInterval> | undefined;
+const refreshCounts = () => session.role && session.role !== 'INSTALLER' && navCounts.refresh();
+onMounted(() => {
+  refreshCounts();
+  timer = setInterval(refreshCounts, REFRESH_MS);
+});
+onBeforeUnmount(() => {
+  clearInterval(timer);
+  navCounts.reset();
+});
+watch(() => route.fullPath, refreshCounts);
 
 // Al navegar o al pasar a escritorio la hoja se cierra
 watch(() => route.fullPath, () => (drawer.value = false));

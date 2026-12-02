@@ -37,6 +37,13 @@ export class OrdersController {
     return this.orders.board(query, this.actor(req));
   }
 
+  @Get('pending-count')
+  @Roles('SELLER', 'ADMIN')
+  @ApiOperation({ summary: 'Globos del menú: prospectos por atender en el Pipeline General (Administración) y en el personal' })
+  pendingCount(@Req() req: Request) {
+    return this.orders.pendingCounts(this.actor(req));
+  }
+
   @Get('stalled')
   @AdminAccess()
   @ApiOperation({ summary: 'Órdenes detenidas por encima del límite de su etapa' })

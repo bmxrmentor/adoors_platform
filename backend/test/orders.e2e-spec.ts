@@ -211,6 +211,40 @@ describe('Clientes y órdenes (e2e)', () => {
     });
   });
 
+  describe('globos del menú (pending-count)', () => {
+    const counts = async (a: Agent) => (await a.get('/api/orders/pending-count').expect(200)).body as { pipeline: number | null; mine: number };
+
+    it('Administración cuenta lo que falta por cotizar; el vendedor, solo sus prospectos nuevos sin mantenimientos', async () => {
+      const [adm, s1, s2] = [await counts(admin), await counts(seller1), await counts(seller2)];
+      const mk = async (a: Agent, name: string, extra: object = {}) =>
+        (await post(a, '/api/orders', { client: { businessName: name }, requiredService: name, ...extra }).expect(201)).body.id as string;
+      const first = await mk(seller1, 'Globo 1');
+      await mk(seller1, 'Mantenimiento de puerta', { serviceType: 'MAINTENANCE' });
+      await mk(seller2, 'Globo 2');
+
+      // Pipeline General: las 3 (incluye el mantenimiento); Pipeline personal: sin el mantenimiento y solo las suyas
+      expect(await counts(admin)).toEqual({ pipeline: adm.pipeline! + 3, mine: adm.mine });
+      expect(await counts(seller1)).toEqual({ pipeline: null, mine: s1.mine + 1 });
+      expect(await counts(seller2)).toEqual({ pipeline: null, mine: s2.mine + 1 });
+
+      // Esperando cotización sigue pendiente en el Pipeline General, pero ya no es un prospecto nuevo del vendedor
+      await stage(admin, first, { status: 'WAITING_QUOTE' }).expect(201);
+      expect(await counts(admin)).toEqual({ pipeline: adm.pipeline! + 3, mine: adm.mine });
+      expect(await counts(seller1)).toEqual({ pipeline: null, mine: s1.mine });
+
+      // Cotizada: sale del Pipeline General
+      await patch(admin, `/api/orders/${first}`, { quotedAmount: 1000 }).expect(200);
+      await stage(admin, first, { status: 'QUOTE_SENT' }).expect(201);
+      expect((await counts(admin)).pipeline).toBe(adm.pipeline! + 2);
+    });
+
+    it('el director también lo ve; el instalador y sin sesión → 401', async () => {
+      expect((await counts(director)).pipeline).not.toBeNull();
+      await installer.get('/api/orders/pending-count').expect(401);
+      await request(app.getHttpServer()).get('/api/orders/pending-count').expect(401);
+    });
+  });
+
   describe('historial y alertas', () => {
     it('Administración ve el historial con quién hizo cada cambio; el vendedor no (401)', async () => {
       const res = await admin.get(`/api/orders/${orderId}/history`).expect(200);

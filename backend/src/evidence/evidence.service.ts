@@ -11,7 +11,7 @@ import { SurveyEntity } from '../surveys/entities/survey.entity';
 import { UserEntity } from '../users/entities/user.entity';
 import { InstallationEvidenceEntity } from './entities/installation_evidence.entity';
 import { CreateEvidenceDto } from './dto/evidence.dto';
-import { scheduleBucket } from './utils/agenda';
+import { isNewAssignment, scheduleBucket, sortAgenda } from './utils/agenda';
 
 type Actor = { id: string; role: ROLES };
 const CLOSABLE = [ORDER_STATUS.APPROVED, ORDER_STATUS.ON_ROUTE];
@@ -97,14 +97,15 @@ export class EvidenceService {
       .where('i.id = :me', { me: actor.id }).andWhere('o.status IN (:...open)', { open: CLOSABLE })
       .orderBy('o.scheduledAt', 'ASC', 'NULLS LAST').addOrderBy('o.createdAt', 'ASC').getMany();
     const { notes } = await this.cards(orders);
-    return {
-      items: orders.map((o) => ({
-        id: o.id, folio: o.folio, status: o.status, serviceType: o.serviceType, requiredService: o.requiredService,
-        scheduledAt: o.scheduledAt, bucket: scheduleBucket(o.scheduledAt, now), arrivedAt: o.arrivedAt,
-        installerNotes: o.installerNotes, sellerNotes: notes.get(o.id) ?? null,
-        client: { businessName: o.client.businessName, phone: o.client.phone, address: o.client.address },
-      })),
-    };
+    const items = orders.map((o) => ({
+      id: o.id, folio: o.folio, status: o.status, serviceType: o.serviceType, requiredService: o.requiredService,
+      scheduledAt: o.scheduledAt, bucket: scheduleBucket(o.scheduledAt, now), arrivedAt: o.arrivedAt,
+      isNew: isNewAssignment(o.installerAssignedAt, o.arrivedAt, now), assignedAt: o.installerAssignedAt,
+      installerNotes: o.installerNotes, sellerNotes: notes.get(o.id) ?? null,
+      client: { businessName: o.client.businessName, phone: o.client.phone, address: o.client.address },
+    }));
+    // `assignedAt` solo sirve para ordenar: no sale al cliente
+    return { items: sortAgenda(items).map(({ assignedAt: _assignedAt, ...item }) => item) };
   }
 
   async history(actor: Actor) {

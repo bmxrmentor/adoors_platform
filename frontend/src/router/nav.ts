@@ -4,10 +4,14 @@ import {
 import type { Component } from 'vue';
 import type { Role } from '@/api/types';
 
+/** Globo rojo de pendientes (`stores/navCounts.ts`): lo calcula el servidor, el front solo pinta el número. */
+export type NavBadge = 'pipeline' | 'mine';
+
 export interface NavItem {
   to: string;
   label: string;
   icon: Component;
+  badge?: NavBadge;
 }
 
 export interface NavGroup {
@@ -22,39 +26,39 @@ export interface NavGroup {
  */
 const operations = (direction: boolean): NavGroup[] => [
   {
-    title: 'Tableros de control',
+    title: 'Tableros de Control',
     items: [
-      { to: '/admin/summary', label: 'Resumen gerencial', icon: ChartColumn },
+      { to: '/admin/summary', label: 'Resumen Gerencial', icon: ChartColumn },
       ...(direction
         ? [
-            { to: '/director/finance', label: 'Dashboard financiero global', icon: Landmark },
-            { to: '/director/sellers', label: 'Panel de vendedores', icon: TrendingUp },
-            { to: '/director/installers', label: 'Rendimiento técnico', icon: HardHat },
+            { to: '/director/finance', label: 'Dashboard Financiero Global', icon: Landmark },
+            { to: '/director/sellers', label: 'Panel de Vendedores', icon: TrendingUp },
+            { to: '/director/installers', label: 'Rendimiento Técnico', icon: HardHat },
           ]
         : []),
     ],
   },
   {
-    title: 'Operación global',
+    title: 'Operación Global',
     items: [
-      { to: '/admin/pipeline', label: 'Pipeline general', icon: KanbanSquare },
+      { to: '/admin/pipeline', label: 'Pipeline General', icon: KanbanSquare, badge: 'pipeline' },
       { to: '/admin/clients', label: 'Clientes', icon: Briefcase },
       { to: '/admin/collections', label: 'Cobranza', icon: Banknote },
       { to: '/admin/commissions', label: 'Comisiones', icon: HandCoins },
-      { to: '/admin/follow-up', label: 'Seguimiento 6 meses', icon: CalendarClock },
+      { to: '/admin/follow-up', label: 'Seguimiento 6 Meses', icon: CalendarClock },
     ],
   },
   {
-    title: 'Trabajo personal',
+    title: 'Trabajo Personal',
     items: [
-      { to: '/me/board', label: 'Mi tablero comercial', icon: KanbanSquare },
-      { to: '/me/dashboard', label: 'Mi dashboard personal', icon: LayoutDashboard },
+      { to: '/me/board', label: 'Mi Tablero Comercial', icon: KanbanSquare, badge: 'mine' },
+      { to: '/me/dashboard', label: 'Mi Dashboard Personal', icon: LayoutDashboard },
     ],
   },
   {
     title: 'Configuración',
     items: [
-      { to: '/admin/staff', label: 'Personal', icon: Users },
+      { to: '/admin/staff', label: 'Usuarios / Personal', icon: Users },
       { to: '/admin/documents', label: 'Documentos', icon: FolderOpen },
     ],
   },
@@ -68,11 +72,11 @@ export const NAV: Record<Role, NavGroup[]> = {
     {
       title: 'Mi trabajo',
       items: [
-        { to: '/seller/dashboard', label: 'Dashboard personal', icon: LayoutDashboard },
-        { to: '/seller/board', label: 'Pipeline personal', icon: KanbanSquare },
-        { to: '/seller/clients', label: 'Mis clientes', icon: Briefcase },
-        { to: '/seller/commissions', label: 'Comisiones y cobranza', icon: Banknote },
-        { to: '/seller/follow-up', label: 'Seguimiento 6 meses', icon: CalendarClock },
+        { to: '/seller/dashboard', label: 'Dashboard Personal', icon: LayoutDashboard },
+        { to: '/seller/board', label: 'Pipeline Personal', icon: KanbanSquare, badge: 'mine' },
+        { to: '/seller/clients', label: 'Mis Clientes', icon: Briefcase },
+        { to: '/seller/commissions', label: 'Comisiones y Cobranza', icon: Banknote },
+        { to: '/seller/follow-up', label: 'Seguimiento 6 Meses', icon: CalendarClock },
         { to: '/seller/documents', label: 'Documentos', icon: FileText },
       ],
     },
@@ -81,7 +85,7 @@ export const NAV: Record<Role, NavGroup[]> = {
     {
       title: 'Mi trabajo',
       items: [
-        { to: '/installer/agenda', label: 'Mi agenda', icon: CalendarDays },
+        { to: '/installer/agenda', label: 'Mi Agenda', icon: CalendarDays },
         { to: '/installer/history', label: 'Historial', icon: History },
         { to: '/installer/documents', label: 'Documentos', icon: FileText },
       ],

@@ -38,6 +38,7 @@ Etapas (`ORDER_STATUS`): `NEW_CONTACT` → `WAITING_QUOTE` → `QUOTE_SENT` → 
 - Toda edición administrativa de un levantamiento ajeno marca `editedByAdmin` y deja entrada en `activity_log` con el autor.
 - **Historial:** `activity_log` se escribe en la misma transacción (no por trigger).
 
+- **Globos del menú (2026-12-02):** `GET /api/orders/pending-count` (`@Roles('SELLER','ADMIN')`; el instalador → 401) devuelve `{ pipeline, mine }`. `pipeline` (solo Administración y Dirección; `null` para el vendedor) = órdenes en **Nuevo contacto y Esperando cotización** de todo el equipo; `mine` = mis prospectos en **Nuevo contacto**, **sin mantenimientos**. Las etapas viven en `orders/utils/pending-orders.ts`. Es la regla del globo rojo de Lovable (`pendPipeline`). El front solo pinta el número y lo refresca al entrar, cada 60 s y al cambiar de pantalla; si la consulta falla, no muestra error.
 ---
 
 ## 04 · Autorización

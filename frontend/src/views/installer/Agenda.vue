@@ -20,7 +20,7 @@ import { serviceTypeLabel } from '@/utils/labels';
 import { callLink, phoneMx, whatsappLink } from '@/utils/phone';
 import { scheduleLabel } from '@/utils/survey';
 
-/** Mi agenda: instalaciones asignadas, por fecha (las sin fecha al final). Sin montos ni costos. */
+/** Mi agenda: las asignaciones nuevas primero (etiqueta "Nueva"), luego por fecha (las sin fecha al final). Sin montos ni costos. */
 const notify = useNotify();
 const { data, loading, error, reload } = useAsync(() => evidenceApi.agenda().then((r) => r.data));
 const items = computed(() => data.value?.items ?? []);
@@ -51,7 +51,7 @@ const surveyOpen = computed({ get: () => !!surveyFor.value, set: (v) => !v && (s
 </script>
 
 <template>
-  <PageHeader title="Mi agenda" description="Tus instalaciones asignadas, por fecha." />
+  <PageHeader title="Mi agenda" description="Tus instalaciones asignadas: las nuevas primero y luego por fecha." />
 
   <div v-if="loading" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3" aria-hidden="true"><Skeleton v-for="n in 3" :key="n" class="h-64 rounded-xl" /></div>
   <ErrorState v-else-if="error" :message="error" @retry="reload" />
@@ -59,9 +59,12 @@ const surveyOpen = computed({ get: () => !!surveyFor.value, set: (v) => !v && (s
 
   <ul v-else class="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
     <li v-for="i in items" :key="i.id">
-      <Card class="gap-2 p-4">
+      <Card :class="['gap-2 p-4', i.isNew && 'border-primary']">
         <div class="flex items-start justify-between gap-2">
-          <p class="t-label text-muted-foreground">{{ i.folio }}</p>
+          <div class="flex items-center gap-2">
+            <p class="t-label text-muted-foreground">{{ i.folio }}</p>
+            <Badge v-if="i.isNew" class="bg-arena text-foreground">Nueva</Badge>
+          </div>
           <Badge :variant="i.bucket === 'LATE' ? 'destructive' : i.bucket === 'TODAY' ? 'default' : 'secondary'" class="shrink-0">{{ label(i) }}</Badge>
         </div>
         <h2 class="t-h3">{{ i.client.businessName }}</h2>

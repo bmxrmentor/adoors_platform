@@ -120,9 +120,18 @@ export interface HistoryEntry {
   createdAt: string;
 }
 
+export interface PendingCount {
+  pipeline: number | null;
+  mine: number;
+}
+
 export default {
   list(params: OrderFilters = {}) {
     return api.get<OrderList>(resource, { params });
+  },
+  /** Globos del menú: `pipeline` (solo Administración, `null` para el vendedor) y `mine` (mis prospectos nuevos) */
+  pendingCount() {
+    return api.get<PendingCount>(`${resource}/pending-count`);
   },
   board(params: Omit<OrderFilters, 'page' | 'limit'> = {}) {
     return api.get<{ items: Order[] }>(`${resource}/board`, { params });

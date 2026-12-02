@@ -66,6 +66,9 @@ El vendedor registra el levantamiento técnico de la orden (equipos, medidas, no
 - [x] Compresión a WebP en el navegador antes de subir (comprobantes, levantamiento y evidencia).
 - [x] `PhotoUploader` con cámara y galería, miniaturas con barra de avance, "Reintentar", "Quitar" y borrador local de las claves ya subidas.
 - [x] Verificado en Chrome real (vendedora captura, instalador termina, vendedora ve la evidencia; también a 375 px).
+- [x] `isNewAssignment`: nueva solo con menos de 48 h y sin llegada; reasignar la reinicia; quitar el instalador la borra.
+- [x] e2e: asignar marca la orden como nueva y la sube al inicio de la agenda; al llegar o pasar 48 h deja de serlo; las migradas no salen como nuevas.
+- [x] e2e: terminar dos veces o una orden ya cerrada → 409.
 
 ---
 
@@ -85,6 +88,8 @@ El vendedor registra el levantamiento técnico de la orden (equipos, medidas, no
 - **Validaciones del levantamiento:** al menos un equipo/pieza; equipo y mantenimiento piden al menos una medida con ancho y alto (a medias → 400); accesorios guardan siempre sin medidas. Quitar una foto nueva del levantamiento borra el archivo.
 - **Terminar** (`POST /orders/:id/evidence`) registra la evidencia y pasa la orden a Instalada en una sola transacción (desde Aprobada o En ruta; otra etapa → 409). El instalador ya no puede marcar Instalada por `/stage` sin evidencia (409).
 - **Agenda:** el servidor calcula el cubo (`LATE|TODAY|TOMORROW|LATER|UNSCHEDULED`) en la zona de México; el front solo arma el texto. Sin montos, costos ni vendedor.
+- **Asignaciones nuevas (2026-12-01):** la orden guarda `installerAssignedAt` (`timestamptz`, nulo en las migradas). **Solo el servidor** la fija: se actualiza cuando `installerId` cambia a otra persona y se borra si se quita el instalador; ningún DTO la acepta. La agenda marca `isNew = true` mientras la asignación tenga **menos de 48 h y la orden no tenga `arrivedAt`** (`isNewAssignment`, en `evidence/utils/agenda.ts`, con pruebas) y esas tarjetas salen **primero** (la más reciente arriba); el resto conserva el orden por fecha y las sin fecha al final. El front solo pinta la etiqueta "Nueva". Motivo: Edgar no veía sus órdenes nuevas entre las demás.
+- **Orden cerrada no se reabre:** `POST /orders/:id/evidence` solo acepta órdenes Aprobadas o En ruta, bajo bloqueo; cualquier otra → `409`. Una orden terminada sale de la agenda y queda en el historial.
 - La marca `editedByAdmin` la sube el servidor cuando Administración crea o edita un levantamiento ajeno; el antes y el después van en `activity_log`.
 - **Lightbox de fotos (2026-12-01):** en el detalle de la orden, las miniaturas de evidencia (antes y después) abren la foto grande **encima del mismo modal** (`PhotoGallery` + `PhotoLightbox`), sin salir a otra pestaña. Flechas del teclado o de pantalla, deslizar en celular, contador `3 / 7`, `Esc` o clic afuera la cierran y la orden sigue abierta. La URL firmada de cada foto (5 min) se pide al verla y se precargan las vecinas; si ya envejeció se renueva. "Abrir en otra pestaña" sigue disponible. `PhotoUploader` (subida) no cambia.
 

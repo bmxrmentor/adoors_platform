@@ -21,6 +21,8 @@ export interface AgendaItem {
   scheduledAt: string | null;
   bucket: ScheduleBucket;
   arrivedAt: string | null;
+  /** Asignada hace menos de 48 h y sin llegada: el servidor la calcula y la manda primero */
+  isNew: boolean;
   installerNotes: string | null;
   sellerNotes: string | null;
   client: { businessName: string; phone: string | null; address: string | null };

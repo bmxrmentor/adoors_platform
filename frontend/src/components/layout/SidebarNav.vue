@@ -3,13 +3,20 @@ import { RouterLink } from 'vue-router';
 import { LogOut } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import AppLogo from '@/components/ui/AppLogo.vue';
+import { useNavCountsStore } from '@/stores/navCounts';
 import { useSessionStore } from '@/stores/session';
+import type { NavBadge } from '@/router/nav';
 import { NAV, ROLE_LABEL } from '@/router/nav';
 import { initials } from '@/utils/format';
 
 /** Contenido ÚNICO del menú: lo pintan el sidebar de escritorio y la hoja del móvil (mismas opciones y permisos). */
 defineEmits<{ navigate: []; logout: [] }>();
 const session = useSessionStore();
+const counts = useNavCountsStore();
+
+/** Cantidad del globo de una opción (0 u oculto si no hay pendientes) */
+const badgeOf = (kind?: NavBadge): number => (kind ? (counts[kind] ?? 0) : 0);
+const badgeText = (n: number) => (n > 99 ? '99+' : String(n));
 </script>
 
 <template>
@@ -28,7 +35,12 @@ const session = useSessionStore();
               @click="$emit('navigate')"
             >
               <component :is="item.icon" class="size-5 shrink-0" aria-hidden="true" />
-              {{ item.label }}
+              <span class="min-w-0 flex-1">{{ item.label }}</span>
+              <span
+                v-if="badgeOf(item.badge) > 0"
+                class="inline-flex min-w-6 shrink-0 items-center justify-center rounded-full bg-destructive px-1.5 text-xs font-semibold leading-6 text-destructive-foreground"
+                :aria-label="`${badgeOf(item.badge)} pendientes`"
+              >{{ badgeText(badgeOf(item.badge)) }}</span>
             </RouterLink>
           </li>
         </ul>
