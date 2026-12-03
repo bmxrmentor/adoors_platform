@@ -42,6 +42,26 @@ export enum PROSPECT_ORIGIN {
   COMPANY = 'COMPANY',
 }
 
+/**
+ * Canal por el que llegó el prospecto (Reporte Semanal). NO es `PROSPECT_ORIGIN` (Empresa/Propio), que define la
+ * comisión. Lovable: `canal_origen` anuncio · rescate · referido · propio.
+ */
+export enum PROSPECT_CHANNEL {
+  AD = 'AD',
+  RESCUE = 'RESCUE',
+  REFERRAL = 'REFERRAL',
+  OWN = 'OWN',
+}
+
+/** Medio de un contacto registrado con "Registré contacto". Lovable: `medio` llamada · whatsapp · visita · correo · otro. */
+export enum CONTACT_MEDIUM {
+  CALL = 'CALL',
+  WHATSAPP = 'WHATSAPP',
+  VISIT = 'VISIT',
+  EMAIL = 'EMAIL',
+  OTHER = 'OTHER',
+}
+
 export enum REJECTION_REASON {
   PRICE = 'PRICE',
   LATER = 'LATER',

@@ -7,7 +7,7 @@ import { AdminAccess } from '../auth/decorators/admin.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { SESSION_COOKIE } from '../constants/session';
 import { DashboardsService } from './dashboards.service';
-import { OverviewQuery, UpdateGoalDto } from './dto/dashboard.dto';
+import { OverviewQuery, UpdateGoalDto, WeeklyQuery } from './dto/dashboard.dto';
 
 /**
  * Todas las cifras las calcula el servidor (en la plataforma anterior el navegador descargaba todas las órdenes y
@@ -25,6 +25,13 @@ export class DashboardsController {
   @ApiOperation({ summary: 'Resumen gerencial: hoy, mes y periodo; cotizado/vendido/cobrado; balance (Administración)' })
   overview(@Query() query: OverviewQuery) {
     return this.dashboards.overview(query.from, query.to);
+  }
+
+  @Get('weekly')
+  @AdminAccess()
+  @ApiOperation({ summary: 'Reporte Semanal de ventas por vendedor (Administración y Dirección; el vendedor recibe 401)' })
+  weekly(@Query() query: WeeklyQuery) {
+    return this.dashboards.weekly(query.week, query.sellerId);
   }
 
   @Get('seller')

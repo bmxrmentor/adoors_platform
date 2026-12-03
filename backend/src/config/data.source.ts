@@ -6,6 +6,7 @@ import { PasswordTokenEntity } from '../users/entities/password_token.entity';
 import { ClientEntity } from '../clients/entities/client.entity';
 import { OrderEntity } from '../orders/entities/order.entity';
 import { OrderCostEntity } from '../orders/entities/order_cost.entity';
+import { ProspectContactEntity } from '../orders/entities/prospect_contact.entity';
 import { SurveyEntity } from '../surveys/entities/survey.entity';
 import { InstallationEvidenceEntity } from '../evidence/entities/installation_evidence.entity';
 import { PaymentReportEntity } from '../payments/entities/payment_report.entity';
@@ -27,6 +28,7 @@ export const ENTITIES = [
   ClientEntity,
   OrderEntity,
   OrderCostEntity,
+  ProspectContactEntity,
   SurveyEntity,
   InstallationEvidenceEntity,
   PaymentReportEntity,

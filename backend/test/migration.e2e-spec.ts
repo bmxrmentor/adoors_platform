@@ -10,6 +10,8 @@ import { parseExport } from '../src/migration/legacy';
 import { formatReport, runMigration } from '../src/migration/run';
 import { OrderEntity } from '../src/orders/entities/order.entity';
 import { OrderCostEntity } from '../src/orders/entities/order_cost.entity';
+import { ProspectContactEntity } from '../src/orders/entities/prospect_contact.entity';
+import { backfillWeekly } from '../src/migration/weekly-backfill';
 import { SurveyEntity } from '../src/surveys/entities/survey.entity';
 import { UserEntity } from '../src/users/entities/user.entity';
 import { InstallationEvidenceEntity } from '../src/evidence/entities/installation_evidence.entity';
@@ -134,8 +136,51 @@ describe('Migración desde Supabase (e2e)', () => {
       expect(formatReport(report)).toContain('orders');
     });
 
+    it('Reporte Semanal: canal, último contacto y contactos (medio desconocido → Otro; huérfano omitido)', async () => {
+      const [paid, maint, rejected] = await ds.getRepository(OrderEntity).find({ order: { folio: 'ASC' } });
+      expect(paid.prospectChannel).toBe('OWN');
+      // `ultimo_contacto` del 20-nov, pero su contacto del 26-nov es más reciente
+      expect(paid.lastContactAt!.toISOString()).toBe('2026-11-26T17:00:00.000Z');
+      expect(maint.prospectChannel).toBeNull(); // exportación sin esas columnas
+      expect(rejected.prospectChannel).toBe('AD'); // "Anuncio" sin importar mayúsculas
+      const contacts = await ds.getRepository(ProspectContactEntity).find({ relations: { order: true, user: true }, order: { createdAt: 'ASC' } });
+      expect(contacts.map((c) => [c.order.id, c.medium, c.note, c.user?.id ?? null, c.userName])).toEqual([
+        [paid.id, 'WHATSAPP', 'Le marco el viernes', USERS.seller, 'Vendedor Uno'],
+        [rejected.id, 'OTHER', null, null, 'Ya no está'],
+      ]);
+      expect(report.counts.find((c) => c.table === 'prospect_contacts')).toEqual({ table: 'prospect_contacts', source: 3, migrated: 2 });
+    });
+
     it('se niega a correr sobre una base con datos', async () => {
       await expect(ds.transaction((m) => runMigration(m, buildExport()))).rejects.toThrow(/ya tiene datos/);
+    });
+  });
+
+  describe('relleno del Reporte Semanal sobre una base ya migrada (pnpm migrate:weekly)', () => {
+    beforeAll(async () => {
+      await wipe();
+      // El corte corrió con una exportación (y un código) sin canal, último contacto ni contactos
+      const old = buildExport();
+      old.ordenes.forEach((o) => { delete o.canal_origen; delete o.ultimo_contacto; });
+      delete old.contactos_prospecto;
+      await ds.transaction((m) => runMigration(m, old, new Date('2026-11-23T00:00:00Z')));
+      // Después del corte alguien ya capturó el canal de la orden rechazada en la plataforma nueva
+      await ds.query(`UPDATE orders SET "prospectChannel" = 'REFERRAL' WHERE folio = 'ORD-261103-E5F6'`);
+    });
+
+    it('llena lo vacío, no pisa lo capturado, conserva updatedAt y se puede repetir sin duplicar', async () => {
+      const first = await ds.transaction((m) => backfillWeekly(m, buildExport()));
+      expect(first).toMatchObject({ channels: 1, lastContacts: 1, contacts: 2, skippedContacts: 0 });
+      const [paid, , rejected] = await ds.getRepository(OrderEntity).find({ order: { folio: 'ASC' } });
+      expect(paid.prospectChannel).toBe('OWN');
+      // El contacto del 26-nov es posterior al `ultimo_contacto` del 20-nov: manda el más reciente
+      expect(paid.lastContactAt!.toISOString()).toBe('2026-11-26T17:00:00.000Z');
+      expect(paid.updatedAt.toISOString()).toBe('2026-11-18T10:00:00.000Z');
+      expect(rejected.prospectChannel).toBe('REFERRAL');
+
+      const again = await ds.transaction((m) => backfillWeekly(m, buildExport()));
+      expect(again).toMatchObject({ channels: 0, lastContacts: 0, contacts: 0, skippedContacts: 2 });
+      expect(await ds.getRepository(ProspectContactEntity).count()).toBe(2);
     });
   });
 });

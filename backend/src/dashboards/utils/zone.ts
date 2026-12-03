@@ -73,3 +73,31 @@ export const inPeriod = (date: Date | null | undefined, period: Period): boolean
 
 export const isInMonthOf = (date: Date | null | undefined, now: Date, timeZone = BUSINESS_TZ): boolean =>
   !!date && inPeriod(date, { from: startOfMonth(now, timeZone), to: endOfDay(now, timeZone) });
+
+/** Fecha de pared `YYYY-MM-DD` de ese instante en la zona del negocio. */
+export const businessDate = (date: Date, timeZone = BUSINESS_TZ): string => {
+  const p = partsOf(date, timeZone);
+  return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+};
+
+const isoOf = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/** Semana de ventas: del lunes 00:00 al lunes siguiente 00:00 (excluido), en la zona del negocio. */
+export interface Week { from: Date; to: Date; monday: string; sunday: string }
+
+/** Semana que contiene el día `YYYY-MM-DD` (o la de hoy). `null` si el día no es válido. */
+export const weekOf = (day?: string, now = new Date(), timeZone = BUSINESS_TZ): Week | null => {
+  const value = day ?? businessDate(now, timeZone);
+  if (!dayRange(value, timeZone)) return null;
+  const [y, m, d] = value.split('-').map(Number);
+  const noon = Date.UTC(y, m - 1, d, 12);
+  const back = (new Date(noon).getUTCDay() + 6) % 7; // lunes = 0
+  const monday = isoOf(noon - back * 86_400_000);
+  const nextMonday = isoOf(noon + (7 - back) * 86_400_000);
+  return {
+    from: dayRange(monday, timeZone)!.from,
+    to: dayRange(nextMonday, timeZone)!.from,
+    monday,
+    sunday: isoOf(noon + (6 - back) * 86_400_000),
+  };
+};

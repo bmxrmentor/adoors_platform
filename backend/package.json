@@ -20,6 +20,7 @@
     "m:run": "pnpm run orm migration:run",
     "m:revert": "pnpm run orm migration:revert",
     "migrate:supabase": "NODE_ENV=${NODE_ENV:-local} ts-node -r tsconfig-paths/register scripts/migrate-from-supabase.ts",
+    "migrate:weekly": "NODE_ENV=${NODE_ENV:-local} ts-node -r tsconfig-paths/register scripts/backfill-weekly.ts",
     "test:e2e": "NODE_ENV=test jest --config ./test/jest-e2e.json --runInBand",
     "upload:files": "NODE_ENV=${NODE_ENV:-local} ts-node -r tsconfig-paths/register scripts/upload-files.ts"
   },

@@ -2,6 +2,7 @@ import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '../../config/base.entity';
 import {
   ORDER_STATUS,
+  PROSPECT_CHANNEL,
   PROSPECT_ORIGIN,
   REJECTION_REASON,
   SERVICE_TYPE,
@@ -66,6 +67,14 @@ export class OrderEntity extends BaseEntity {
 
   @Column({ name: 'prospectOrigin', type: 'enum', enum: PROSPECT_ORIGIN, enumName: 'orders_prospect_origin_enum', default: PROSPECT_ORIGIN.OWN })
   prospectOrigin: PROSPECT_ORIGIN;
+
+  /** Canal del prospecto (Reporte Semanal). Nulo en órdenes viejas; obligatorio al crear un prospecto de venta. */
+  @Column({ name: 'prospectChannel', type: 'enum', enum: PROSPECT_CHANNEL, enumName: 'orders_prospect_channel_enum', nullable: true })
+  prospectChannel: PROSPECT_CHANNEL | null;
+
+  /** Último contacto con el prospecto. Solo el servidor la fija: al crear la orden y con cada "Registré contacto". */
+  @Column({ name: 'lastContactAt', type: 'timestamptz', nullable: true })
+  lastContactAt: Date | null;
 
   /** Trabajo MERIK CUU: independiente del origen de la comisión. */
   @Column({ name: 'isMerik', default: false })

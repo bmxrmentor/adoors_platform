@@ -12,14 +12,14 @@ const order = (over: Partial<Order> = {}): Order => ({
   balance: 5000, sellerCommission: null, commissionPaid: false, isMerik: false, notes: null, ...over,
 } as Order);
 
-const mount = async (o: Order) => {
+const mount = async (o: Order, props: Record<string, unknown> = {}) => {
   const pinia = createPinia();
   setActivePinia(pinia);
   const session = useSessionStore();
   session.user = { id: 'u', fullName: 'Jessica', email: 'j@x.test', role: 'ADMIN', phone: null };
   session.status = 'authenticated';
   const el = document.createElement('div');
-  createApp({ render: () => h(OrderCard, { order: o }) }).use(pinia).mount(el);
+  createApp({ render: () => h(OrderCard, { order: o, ...props }) }).use(pinia).mount(el);
   await nextTick();
   return el.textContent ?? '';
 };
@@ -34,5 +34,15 @@ describe('OrderCard: alertas de Lovable', () => {
     expect(await mount(order({ status: 'INSTALLED', needsPaymentConfirmation: true }))).toContain('Confirmar pago');
     expect(await mount(order({ status: 'INSTALLED', needsPaymentConfirmation: false }))).not.toContain('Confirmar pago');
     expect(await mount(order({ status: 'INSTALLED' }))).not.toContain('Confirmar pago'); // el vendedor no recibe el campo
+  });
+});
+
+describe('OrderCard: Reporte Semanal', () => {
+  it('muestra el canal y "Registré contacto" solo en prospectos activos de venta del tablero personal', async () => {
+    expect(await mount(order({ prospectChannel: 'REFERRAL' }))).toContain('Referido');
+    expect(await mount(order(), { contactable: true })).toContain('Registré contacto');
+    expect(await mount(order())).not.toContain('Registré contacto'); // pipeline general
+    expect(await mount(order({ status: 'APPROVED' }), { contactable: true })).not.toContain('Registré contacto');
+    expect(await mount(order({ serviceType: 'MAINTENANCE' }), { contactable: true })).not.toContain('Registré contacto');
   });
 });

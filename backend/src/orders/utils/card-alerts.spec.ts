@@ -21,6 +21,11 @@ describe('followUpDays (Requiere seguimiento)', () => {
     expect(followUpDays(quote(null, { updatedAt: daysAgo(5) }), now)).toBe(5);
     expect(followUpDays({ status: ORDER_STATUS.QUOTE_SENT, createdAt: daysAgo(4), stageChangedAt: null, updatedAt: null }, now)).toBe(4);
   });
+  it('un "Registré contacto" posterior a la etapa reinicia la cuenta; uno anterior no cuenta', () => {
+    expect(followUpDays(quote(daysAgo(10), { lastContactAt: daysAgo(1) }), now)).toBeNull();
+    expect(followUpDays(quote(daysAgo(10), { lastContactAt: daysAgo(4) }), now)).toBe(4);
+    expect(followUpDays(quote(daysAgo(5), { lastContactAt: daysAgo(20) }), now)).toBe(5);
+  });
 });
 
 describe('needsPaymentConfirmation (Confirmar Pago)', () => {

@@ -1,13 +1,13 @@
 import { ROLE_PRIORITY, ROLES } from '../constants/roles';
 import {
-  DOCUMENT_CATEGORY, PAYMENT_METHOD, PAYMENT_REPORT_STATUS, PROSPECT_ORIGIN, REJECTION_REASON,
+  CONTACT_MEDIUM, DOCUMENT_CATEGORY, PAYMENT_METHOD, PAYMENT_REPORT_STATUS, PROSPECT_CHANNEL, PROSPECT_ORIGIN, REJECTION_REASON,
 } from '../constants/orders';
 import { USER_STATUS } from '../constants/users';
 import { orderProfit } from '../orders/utils/profit';
 import { fromLegacyStatus } from '../orders/utils/order-lifecycle';
 import { equipmentOf, fromLegacyServiceType, measurementsOf } from '../surveys/utils/survey-equipment';
 import { roundMoney } from '../utils/money';
-import { LegacyExport } from './legacy';
+import { LegacyExport, LegacyOrden } from './legacy';
 
 /** Buckets de Supabase Storage y dónde caen sus archivos en S3. */
 export type LegacyBucket = 'evidencias' | 'documentos_cotizaciones' | 'catalogos_digitales' | 'cotizaciones-clientes';
@@ -101,6 +101,21 @@ const CATEGORY: Record<string, DOCUMENT_CATEGORY> = {
   'Catálogos': DOCUMENT_CATEGORY.CATALOGS, 'Guías y manuales': DOCUMENT_CATEGORY.GUIDES,
   'Precios y fichas técnicas': DOCUMENT_CATEGORY.PRICES, Otros: DOCUMENT_CATEGORY.OTHER,
 };
+const CHANNEL: Record<string, PROSPECT_CHANNEL> = {
+  anuncio: PROSPECT_CHANNEL.AD, rescate: PROSPECT_CHANNEL.RESCUE, referido: PROSPECT_CHANNEL.REFERRAL, propio: PROSPECT_CHANNEL.OWN,
+};
+const MEDIUM: Record<string, CONTACT_MEDIUM> = {
+  llamada: CONTACT_MEDIUM.CALL, whatsapp: CONTACT_MEDIUM.WHATSAPP, visita: CONTACT_MEDIUM.VISIT, correo: CONTACT_MEDIUM.EMAIL, otro: CONTACT_MEDIUM.OTHER,
+};
+
+/** `canal_origen` → canal (vacío = sin canal; desconocido = aviso y sin canal). */
+export const channelOf = (o: Pick<LegacyOrden, 'id' | 'folio' | 'canal_origen'>, c: Collector): PROSPECT_CHANNEL | null => {
+  const raw = text(o.canal_origen)?.toLowerCase();
+  if (!raw) return null;
+  if (!CHANNEL[raw]) c.warn('orders', o.id, `${o.folio}: canal desconocido "${o.canal_origen}", queda sin canal`);
+  return CHANNEL[raw] ?? null;
+};
+
 const LEGACY_ROLE: Record<string, ROLES> = {
   director: ROLES.DIRECTOR, admin: ROLES.ADMIN, vendedor: ROLES.SELLER, instalador: ROLES.INSTALLER,
 };
@@ -239,6 +254,8 @@ export const mapOrders = (src: LegacyExport, userIds: Set<string>, clientIds: Se
       rejectionReason: reason ?? null,
       rejectionNote: text(o.nota_rechazo),
       quoteSentAt: date(o.fecha_cotizacion),
+      prospectChannel: channelOf(o, c),
+      lastContactAt: date(o.ultimo_contacto),
       // Se conservan las fechas reales; NO se recalculan con applyStageDates
       approvedAt: date(o.fecha_aprobada),
       stageChangedAt: date(o.fecha_cambio_etapa),
@@ -367,6 +384,24 @@ export const mapClientQuotes = (src: LegacyExport, clientIds: Set<string>, c: Co
       fileKey,
       createdAt: new Date(q.fecha_creacion),
       updatedAt: new Date(q.fecha_creacion),
+    }];
+  });
+
+/** `contactos_prospecto` → `prospect_contacts` (los de órdenes migradas; el usuario se conserva por nombre). */
+export const mapProspectContacts = (src: LegacyExport, orderIds: Set<string>, userIds: Set<string>, c: Collector) =>
+  (src.contactos_prospecto ?? []).flatMap((x) => {
+    if (!orderIds.has(x.orden_id)) { c.warn('prospect_contacts', x.id, 'Su orden no se migró: se omite'); return []; }
+    const medium = MEDIUM[(x.medio ?? '').toLowerCase()];
+    if (!medium) c.warn('prospect_contacts', x.id, `Medio desconocido "${x.medio}": queda como "Otro"`);
+    return [{
+      id: x.id,
+      order: { id: x.orden_id },
+      user: x.usuario_id && userIds.has(x.usuario_id) ? { id: x.usuario_id } : null,
+      userName: text(x.usuario_nombre)?.slice(0, 120) ?? null,
+      medium: medium ?? CONTACT_MEDIUM.OTHER,
+      note: text(x.nota),
+      createdAt: new Date(x.creado_en),
+      updatedAt: new Date(x.creado_en),
     }];
   });
 

@@ -8,7 +8,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { SESSION_COOKIE } from '../constants/session';
 import { ROLES } from '../constants/roles';
 import { OrdersService } from './orders.service';
-import { ChangeStageDto, CreateOrderDto, ListOrdersQuery, UpdateOrderDto } from './dto/order.dto';
+import { ChangeStageDto, ContactDto, CreateOrderDto, ListOrdersQuery, UpdateOrderDto } from './dto/order.dto';
 
 /**
  * Los cuatro roles entran; cada servicio acota lo que ve (vendedor: lo suyo; instalador: lo asignado;
@@ -79,5 +79,19 @@ export class OrdersController {
   @ApiOperation({ summary: 'Mueve de etapa (matriz por rol, candado de Pagada, rechazo con motivo)' })
   stage(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ChangeStageDto) {
     return this.orders.changeStage(id, dto, this.actor(req));
+  }
+
+  @Get(':id/contacts')
+  @Roles('SELLER', 'ADMIN')
+  @ApiOperation({ summary: 'Contactos registrados de la orden (Seguimiento comercial)' })
+  contacts(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.contacts(id, this.actor(req));
+  }
+
+  @Post(':id/contacts')
+  @Roles('SELLER', 'ADMIN')
+  @ApiOperation({ summary: '"Registré contacto": medio y nota; la fecha y el último contacto los fija el servidor' })
+  addContact(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ContactDto) {
+    return this.orders.addContact(id, dto, this.actor(req));
   }
 }

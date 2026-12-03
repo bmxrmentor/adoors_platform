@@ -186,8 +186,10 @@ const scrollBy = (dir: 1 | -1) => scroller.value?.scrollBy({ left: dir * Math.ma
           :order="o"
           :draggable="moveTargetsFor(session.role, o.status).length > 0"
           :move-targets="moveTargetsFor(session.role, o.status)"
+          :contactable="personal"
           @open="open"
           @move="requestMove"
+          @changed="replace"
         />
         <p v-if="!col.orders.length" class="t-body-sm px-1 py-4 text-center text-muted-foreground">Sin órdenes</p>
       </div>
@@ -197,7 +199,7 @@ const scrollBy = (dir: 1 | -1) => scroller.value?.scrollBy({ left: dir * Math.ma
   <!-- Lista -->
   <ul v-else class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
     <li v-for="o in listOrders" :key="`${o.id}-${moveNonce}`">
-      <OrderCard :order="o" show-stage :move-targets="moveTargetsFor(session.role, o.status)" @open="open" @move="requestMove" />
+      <OrderCard :order="o" show-stage :move-targets="moveTargetsFor(session.role, o.status)" :contactable="personal" @open="open" @move="requestMove" @changed="replace" />
     </li>
   </ul>
 

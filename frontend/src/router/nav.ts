@@ -1,5 +1,5 @@
 import {
-  Banknote, CalendarClock, CalendarDays, ChartColumn, FileText, FolderOpen, HandCoins, HardHat, History, Briefcase, KanbanSquare, Landmark, LayoutDashboard, Settings, TrendingUp, Users,
+  Banknote, CalendarClock, CalendarRange, CalendarDays, ChartColumn, FileText, FolderOpen, HandCoins, HardHat, History, Briefcase, KanbanSquare, Landmark, LayoutDashboard, Settings, TrendingUp, Users,
 } from '@lucide/vue';
 import type { Component } from 'vue';
 import type { Role } from '@/api/types';
@@ -29,6 +29,7 @@ const operations = (direction: boolean): NavGroup[] => [
     title: 'Tableros de Control',
     items: [
       { to: '/admin/summary', label: 'Resumen Gerencial', icon: ChartColumn },
+      { to: '/admin/weekly-report', label: 'Reporte Semanal', icon: CalendarRange },
       ...(direction
         ? [
             { to: '/director/finance', label: 'Dashboard Financiero Global', icon: Landmark },

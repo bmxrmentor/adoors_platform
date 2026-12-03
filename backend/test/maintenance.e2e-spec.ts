@@ -5,7 +5,7 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
-import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase } from './helpers';
+import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase, withChannel } from './helpers';
 
 describe('Seguimiento de mantenimiento (e2e)', () => {
   let app: NestExpressApplication;
@@ -13,7 +13,7 @@ describe('Seguimiento de mantenimiento (e2e)', () => {
   let installerId: string;
   const ids: Record<string, string> = {};
 
-  const post = (a: Agent, url: string, body: object = {}) => a.post(url).set(CSRF).send(body);
+  const post = (a: Agent, url: string, body: Record<string, unknown> = {}) => a.post(url).set(CSRF).send(withChannel(url, body));
   const patch = (a: Agent, url: string, body: object) => a.patch(url).set(CSRF).send(body);
   const del = (a: Agent, url: string) => a.delete(url).set(CSRF);
   const put = (a: Agent, url: string, body: object) => a.put(url).set(CSRF).send(body);

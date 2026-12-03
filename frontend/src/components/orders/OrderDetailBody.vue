@@ -16,6 +16,7 @@ import OrderPayments from '@/components/payments/OrderPayments.vue';
 import CostStructure from '@/components/finance/CostStructure.vue';
 import OrderSurvey from '@/components/survey/OrderSurvey.vue';
 import OrderEvidence from '@/components/evidence/OrderEvidence.vue';
+import FollowUpPanel from '@/components/followup/FollowUpPanel.vue';
 import { describeHistory, type OrderDetail } from '@/composables/useOrderDetail';
 import { ROLE_LABEL } from '@/router/nav';
 import { formatDateTime, formatMXN } from '@/utils/format';
@@ -130,6 +131,9 @@ const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1
           <template v-if="order.arrivedAt"><dt class="text-muted-foreground">Llegada</dt><dd>{{ formatDateTime(order.arrivedAt) }}</dd></template>
         </dl>
       </section>
+
+      <!-- Reporte Semanal: canal y contactos (solo ventas; el instalador no recibe estos campos) -->
+      <FollowUpPanel v-if="order.prospectChannel !== undefined && order.serviceType !== 'MAINTENANCE'" :order="order" :can-edit="detail.canEdit" @changed="detail.refresh" />
 
       <OrderSurvey :order-id="order.id" :folio="order.folio" :can-edit="detail.canEditSurvey" :can-change-type="detail.canEditSurvey" @changed="detail.refresh" />
       <OrderEvidence :order-id="order.id" />

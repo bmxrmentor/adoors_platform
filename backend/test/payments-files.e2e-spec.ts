@@ -7,7 +7,7 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { FILE_STORAGE, FileStorage } from '../src/files/file-storage';
 import { MSG_PAYMENT_EXCEEDS } from '../src/payments/utils/payment-rules';
-import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase } from './helpers';
+import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase, withChannel } from './helpers';
 
 const PDF = Buffer.from('%PDF-1.7\n%test\n');
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
@@ -17,7 +17,7 @@ describe('Abonos, archivos, documentos y cotizaciones (e2e)', () => {
   let app: NestExpressApplication;
   let root: Agent, admin: Agent, director: Agent, seller1: Agent, seller2: Agent, installer: Agent;
   const q = (sql: string, params: unknown[] = []) => app.get(DataSource).query(sql, params);
-  const post = (a: Agent, url: string, body: object = {}) => a.post(url).set(CSRF).send(body);
+  const post = (a: Agent, url: string, body: Record<string, unknown> = {}) => a.post(url).set(CSRF).send(withChannel(url, body));
   const patch = (a: Agent, url: string, body: object) => a.patch(url).set(CSRF).send(body);
   const del = (a: Agent, url: string) => a.delete(url).set(CSRF);
 

@@ -47,6 +47,8 @@ export const buildExport = (): LegacyExport => ({
       fecha_terminada: '2026-11-15T10:00:00Z', fecha_cobrada: '2026-11-18T10:00:00Z', fecha_programada: '2026-11-12T16:00:00Z', hora_llegada: '2026-11-12T16:20:00Z',
       costo_materiales: '8000', costo_mano_obra: '3000', comision_venta: '800', costos_registrados: true, utilidad_bruta: '8200',
       creado_en: '2026-11-01T12:00:00Z', actualizado_en: '2026-11-18T10:00:00Z',
+
+      canal_origen: 'propio', ultimo_contacto: '2026-11-20T10:00:00Z',
     },
     {
       id: id(201), folio: 'ORD-261102-C3D4', cliente_id: id(100), vendedor_id: USERS.seller, instalador_id: null,
@@ -67,6 +69,8 @@ export const buildExport = (): LegacyExport => ({
       fecha_terminada: null, fecha_cobrada: null, fecha_programada: null, hora_llegada: null,
       costo_materiales: 0, costo_mano_obra: 0, comision_venta: 0, costos_registrados: false, utilidad_bruta: 12000,
       creado_en: '2026-11-03T12:00:00Z', actualizado_en: '2026-11-10T10:00:00Z',
+
+      canal_origen: 'Anuncio', ultimo_contacto: null,
     },
     {
       id: id(203), folio: 'ORD-261104-HUER', cliente_id: id(555), vendedor_id: null, instalador_id: null,
@@ -99,6 +103,12 @@ export const buildExport = (): LegacyExport => ({
   ],
   cotizaciones: [
     { id: id(700), cliente_id: id(100), nombre_archivo: 'Cotización Safran.pdf', archivo_path: id(100) + '/q1.pdf', fecha_creacion: '2026-06-01T10:00:00Z' },
+  ],
+  // Reporte Semanal (desde el 2026-11-25): uno válido, uno de una orden que no se migra y uno con medio desconocido
+  contactos_prospecto: [
+    { id: id(900), orden_id: id(200), usuario_id: USERS.seller, usuario_nombre: 'Vendedor Uno', medio: 'whatsapp', nota: 'Le marco el viernes', creado_en: '2026-11-26T17:00:00Z' },
+    { id: id(901), orden_id: id(203), usuario_id: null, usuario_nombre: null, medio: 'llamada', nota: null, creado_en: '2026-11-26T17:00:00Z' },
+    { id: id(902), orden_id: id(202), usuario_id: id(998), usuario_nombre: 'Ya no está', medio: 'telegrama', nota: '  ', creado_en: '2026-11-27T17:00:00Z' },
   ],
   historial_actividad: [
     { id: id(800), accion: 'Estructura de costos actualizada', orden_id: id(200), folio: 'ORD-261101-A1B2', detalle: { materiales: 8000 }, usuario_id: USERS.admin, creado_en: '2026-11-17T10:00:00Z' },

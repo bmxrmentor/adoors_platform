@@ -1,6 +1,6 @@
 # Spec: Reporte Semanal de ventas (canal del prospecto y último contacto)
 
-> **Estado:** `listo-para-implementar` — reglas tomadas del código de Lovable (descarga del 2026-12-03: `src/lib/reporte-semanal.ts`, `src/components/reporte-semanal.tsx`, `src/components/seguimiento-prospecto.tsx`)
+> **Estado:** `completo` (2026-12-03), salvo el cuadre contra Lovable que se hace con el export del corte — reglas tomadas del código de Lovable (descarga del 2026-12-03: `src/lib/reporte-semanal.ts`, `src/components/reporte-semanal.tsx`, `src/components/seguimiento-prospecto.tsx`)
 > **Creado:** 2026-12-03
 > **Módulos NestJS:** `backend/src/orders/` (canal, último contacto, contactos) · `backend/src/dashboards/` (reporte)
 > **Origen:** función que el sistema anterior publicó el **2026-11-25** (SQL `0036`), después del corte de specs del 23-nov. Sebastián la marcó como base del entrenamiento de ventas.
@@ -17,8 +17,8 @@
   - `backend/src/orders/entities/order.entity.ts` (+ `prospectChannel`, `lastContactAt`) · `entities/prospect-contact.entity.ts`
   - `backend/src/orders/dto/order.dto.ts`, `orders.service.ts`, `orders.controller.ts`
   - `backend/src/dashboards/utils/weekly-report.ts` (regla pura, con pruebas) · `dashboards.service.ts` · `dashboards.controller.ts`
-  - `backend/src/migration/mappers.ts` (`canal_origen`, `ultimo_contacto`, `contactos_prospecto`)
-  - *(frontend)* `views/admin/WeeklyReport.vue`, `router/nav.ts` (*Tableros de Control → Reporte Semanal*), `NewProspectModal.vue` (canal obligatorio), `OrderDetailBody.vue` (bloque **Seguimiento comercial**), botón "Registré contacto" en las tarjetas del Pipeline Personal
+  - `backend/src/migration/mappers.ts` (`canal_origen`, `ultimo_contacto`, `contactos_prospecto`) · `migration/weekly-backfill.ts` + `pnpm migrate:weekly` (relleno sobre la base ya migrada)
+  - *(frontend)* `views/admin/WeeklyReport.vue`, `router/nav.ts` (*Tableros de Control → Reporte Semanal*), `NewProspectModal.vue` (canal obligatorio), `components/followup/` (`ChannelPicker`, `ContactDialog`, `FollowUpPanel` = bloque **Seguimiento comercial** en el detalle), botón "Registré contacto" en las tarjetas del Pipeline Personal / Mi Tablero
 
 ### Datos que ya existen en Lovable (export del 2026-11-29)
 
@@ -115,11 +115,11 @@ Migración de esquema: dos enum, una `timestamptz`, una columna enum nula y una 
 
 ## 08 · Criterios de aceptación
 
-- [ ] `weekly-report.ts` con pruebas: límites exactos de la semana en México, cada métrica, el respaldo de la fecha de cotización, "sin contacto" a los 7 días, sin mantenimientos y el desglose por vendedor y por motivo.
-- [ ] e2e: el vendedor registra contactos y cambia el canal solo en lo suyo (ajeno 404, instalador 401); el reporte es solo de Administración/Dirección; `lastContactAt` lo fija el servidor.
-- [ ] La migración trae `canal_origen`, `ultimo_contacto` y `contactos_prospecto` desde el `export.json` del corte (con pruebas en `test/fixtures/supabase-export.ts`).
-- [ ] Las cifras de una semana coinciden con el Reporte Semanal de Lovable con la misma fecha de corte.
-- [ ] Vista con sus 4 estados, a 360 px y en escritorio; cada número abre su lista y cada orden su detalle.
+- [x] `weekly-report.ts` con pruebas: límites exactos de la semana en México, cada métrica, el respaldo de la fecha de cotización, "sin contacto" a los 7 días, sin mantenimientos y el desglose por vendedor y por motivo.
+- [x] e2e: el vendedor registra contactos y cambia el canal solo en lo suyo (ajeno 404, instalador 401); el reporte es solo de Administración/Dirección; `lastContactAt` lo fija el servidor.
+- [x] La migración trae `canal_origen`, `ultimo_contacto` y `contactos_prospecto` desde el `export.json` del corte (con pruebas en `test/fixtures/supabase-export.ts`).
+- [ ] Las cifras de una semana coinciden con el Reporte Semanal de Lovable con la misma fecha de corte. *(Pendiente: con el export del corte, después de `pnpm migrate:weekly`. En la copia local del 29-nov la semana 23–29 nov da 5 nuevos, 7 cotizaciones por $1,144,816.41, 17 por cerrar por $2,429,303.15, 1 cerrado por $29,653.66 y 2 perdidos.)*
+- [x] Vista con sus 4 estados, a 360 px y en escritorio; cada número abre su lista y cada orden su detalle.
 
 ---
 
@@ -130,4 +130,12 @@ Migración de esquema: dos enum, una `timestamptz`, una columna enum nula y una 
 - [x] ¿Quién lo ve? → *Dirección y Administración; el vendedor no.*
 - [x] ¿Canal obligatorio? → *Sí en prospectos nuevos que no sean mantenimiento.*
 - [x] "Registré contacto" → *Medio (llamada, WhatsApp, visita, correo, otro) + nota opcional.*
-- [ ] ¿Migrar los contactos a partir del export del corte del 3-dic o esperar a un export posterior? → *Propuesta: del export del corte (ya los trae); si después del corte se registran más en Lovable, no cuentan porque Lovable queda en solo lectura.*
+- [x] ¿Migrar los contactos a partir del export del corte del 3-dic o esperar a un export posterior? → *Del export del corte, con `pnpm migrate:weekly` (el corte corre con el código anterior). Lovable queda en solo lectura, así que no hay contactos posteriores.*
+
+## 10 · Notas de implementación (2026-12-03)
+
+- **Último contacto en la migración:** el más reciente entre `ultimo_contacto` y los contactos migrados de esa orden (igual en la corrida principal y en el relleno).
+- **Relleno idempotente:** solo llena canal y último contacto donde están vacíos y agrega contactos por id; no pisa lo capturado en la plataforma nueva ni cambia `updatedAt`.
+- **"Requiere seguimiento"** (`paridad-con-lovable.md` §1) cuenta desde lo más reciente entre la entrada a *Cotización enviada* y el último "Registré contacto".
+- El reporte responde ids por cifra y las filas una sola vez (`orders`), con `daysWithoutContact` ya calculado: el front no cuenta ni suma.
+- "Copiar resumen" arma el texto en el front con las cifras del servidor (solo formato).

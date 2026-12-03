@@ -36,6 +36,7 @@ const routes: RouteRecordRaw[] = [
 
       // Administración, Dirección y Superadmin
       { path: 'admin/summary', component: () => import('@/views/admin/Overview.vue'), meta: { roles: OPERATIONS } },
+      { path: 'admin/weekly-report', component: () => import('@/views/admin/WeeklyReport.vue'), meta: { roles: OPERATIONS } },
       { path: 'admin/pipeline', component: () => import('@/views/orders/Board.vue'), meta: { roles: OPERATIONS, scope: 'all' } },
       { path: 'admin/clients', component: () => import('@/views/orders/Clients.vue'), meta: { roles: OPERATIONS } },
       { path: 'admin/collections', component: () => import('@/views/admin/Collections.vue'), meta: { roles: OPERATIONS } },

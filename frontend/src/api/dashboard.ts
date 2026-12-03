@@ -1,6 +1,6 @@
 import api from './api';
 import type { Role } from './types';
-import type { ServiceType } from '@/utils/labels';
+import type { ProspectChannel, RejectionReason, ServiceType } from '@/utils/labels';
 import type { StageKey } from '@/utils/stages';
 
 const resource = '/dashboard';
@@ -88,7 +88,45 @@ export interface InstallerCard {
   history: Array<DashRow & { finishedAt: string | null; durationMs: number | null }>;
 }
 
+/** Reporte Semanal: cada cifra es la lista de ids de sus órdenes (las filas vienen una sola vez en `orders`). */
+export interface WeeklyIds { ids: string[]; amount?: number }
+export interface WeeklyMetrics {
+  newProspects: WeeklyIds;
+  following: WeeklyIds;
+  quotesSent: WeeklyIds;
+  toClose: WeeklyIds;
+  closed: WeeklyIds;
+  lost: WeeklyIds;
+  withoutContact: WeeklyIds;
+  withoutChannel: WeeklyIds;
+}
+export interface WeeklyRow {
+  id: string;
+  folio: string;
+  status: StageKey;
+  clientName: string;
+  sellerName: string | null;
+  amount: number | null;
+  prospectChannel: ProspectChannel | null;
+  rejectionReason: RejectionReason | null;
+  lastContactAt: string;
+  daysWithoutContact: number;
+}
+export interface WeeklyReport {
+  week: { monday: string; sunday: string; current: boolean; previous: string; next: string | null };
+  total: WeeklyMetrics;
+  sellers: Array<WeeklyMetrics & { id: string | null; name: string }>;
+  lossReasons: Array<{ reason: RejectionReason | null; ids: string[] }>;
+  withoutSeller: WeeklyIds;
+  sellerOptions: Array<{ id: string; name: string }>;
+  orders: WeeklyRow[];
+}
+
 export default {
+  /** Reporte Semanal (Administración y Dirección). `week`: cualquier día de la semana; `sellerId`: uno o `none`. */
+  weekly(params: { week?: string; sellerId?: string } = {}) {
+    return api.get<WeeklyReport>(`${resource}/weekly`, { params });
+  },
   overview(params: { from?: string; to?: string } = {}) {
     return api.get<Overview>(`${resource}/overview`, { params });
   },

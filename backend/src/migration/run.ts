@@ -6,13 +6,14 @@ import { DocumentEntity } from '../documents/entities/document.entity';
 import { InstallationEvidenceEntity } from '../evidence/entities/installation_evidence.entity';
 import { OrderEntity } from '../orders/entities/order.entity';
 import { OrderCostEntity } from '../orders/entities/order_cost.entity';
+import { ProspectContactEntity } from '../orders/entities/prospect_contact.entity';
 import { PaymentReportEntity } from '../payments/entities/payment_report.entity';
 import { SurveyEntity } from '../surveys/entities/survey.entity';
 import { UserEntity } from '../users/entities/user.entity';
 import { LegacyExport } from './legacy';
 import {
   Collector, DoubleRole, mapActivityLog, mapClientQuotes, mapClients, mapDocuments, mapEvidence, mapOrders,
-  mapPayments, mapSurveys, mapUsers, RoleOverrides,
+  mapPayments, mapProspectContacts, mapSurveys, mapUsers, RoleOverrides,
 } from './mappers';
 
 export interface MigrationReport {
@@ -65,6 +66,11 @@ export const runMigration = async (
   const documents = mapDocuments(src, userIds, c);
   const quotes = mapClientQuotes(src, clientIds, c);
   const log = mapActivityLog(src);
+  const contacts = mapProspectContacts(src, orderIds, userIds, c);
+  // El último contacto real es el más reciente entre `ultimo_contacto` y los contactos registrados
+  for (const o of ord.orders) {
+    for (const x of contacts) if (x.order.id === o.id && (!o.lastContactAt || o.lastContactAt < x.createdAt)) o.lastContactAt = x.createdAt;
+  }
 
   await insert(m, UserEntity, users.rows);
   await insert(m, ClientEntity, clients);
@@ -76,6 +82,7 @@ export const runMigration = async (
   await insert(m, DocumentEntity, documents);
   await insert(m, ClientQuoteEntity, quotes);
   await insert(m, ActivityLogEntity, log);
+  await insert(m, ProspectContactEntity, contacts);
 
   // Verificación: lo que hay en la base debe ser lo que se mandó insertar
   const plan: Array<[string, number, number, EntityTarget<object>]> = [
@@ -89,6 +96,7 @@ export const runMigration = async (
     ['documents', src.catalogos.length, documents.length, DocumentEntity],
     ['client_quotes', src.cotizaciones.length, quotes.length, ClientQuoteEntity],
     ['activity_log', src.historial_actividad.length, log.length, ActivityLogEntity],
+    ['prospect_contacts', src.contactos_prospecto?.length ?? 0, contacts.length, ProspectContactEntity],
   ];
   const counts: MigrationReport['counts'] = [];
   for (const [table, source, planned, entity] of plan) {

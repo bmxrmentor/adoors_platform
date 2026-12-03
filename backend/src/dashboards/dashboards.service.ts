@@ -12,7 +12,25 @@ import { saleDate } from '../orders/utils/profit';
 import { operationalMetrics } from './utils/operational-metrics';
 import { sellerMonthMetrics, sellerPanelMetrics } from './utils/seller-metrics';
 import { installerMetrics } from './utils/installer-metrics';
-import { inPeriod, monthToDatePeriod, resolvePeriod, todayPeriod } from './utils/zone';
+import { inPeriod, monthToDatePeriod, resolvePeriod, todayPeriod, weekOf } from './utils/zone';
+import { bySeller, daysWithoutContact, hasActivity, lastContact, lossReasons, ReportOrder, WeeklyMetrics, weeklyMetrics } from './utils/weekly-report';
+
+const NONE = 'none';
+
+/** Métricas del reporte como listas de ids (las filas van una sola vez en `orders`). */
+const idsOf = (m: WeeklyMetrics<ReportOrder>) => {
+  const ids = (l: ReportOrder[]) => l.map((o) => o.id);
+  return {
+    newProspects: { ids: ids(m.newProspects) },
+    following: { ids: ids(m.following) },
+    quotesSent: { ids: ids(m.quotesSent), amount: m.quotedAmount },
+    toClose: { ids: ids(m.toClose), amount: m.toCloseAmount },
+    closed: { ids: ids(m.closed), amount: m.closedAmount },
+    lost: { ids: ids(m.lost) },
+    withoutContact: { ids: ids(m.withoutContact) },
+    withoutChannel: { ids: ids(m.withoutChannel) },
+  };
+};
 
 /** Fila compacta para los desgloses: lo mínimo para identificar la orden. Nunca costos ni utilidad. */
 const toRow = (o: OrderEntity) => ({
@@ -180,5 +198,71 @@ export class DashboardsService {
       }),
     };
   }
-}
 
+  // ───────────── Reporte Semanal (Administración y Dirección) ─────────────
+
+  /**
+   * Reporte de la semana que contiene `week` (por omisión, hoy), con las reglas de `weekly-report.ts`.
+   * `sellerId`: un vendedor o `none` (sin vendedor); sin filtro, todo el equipo.
+   */
+  async weekly(week?: string, sellerId?: string, now = new Date()) {
+    const w = weekOf(week, now);
+    if (!w) throw new BadRequestException('La semana debe ser una fecha válida AAAA-MM-DD');
+    const current = weekOf(undefined, now)!;
+
+    const entities = await this.orders.find({ relations: { client: true, seller: true } });
+    const rows = entities.map((o) => ({ ...o, sellerId: o.seller?.id ?? null }) as OrderEntity & ReportOrder);
+    const groups = bySeller(rows, w, now);
+    const wanted = (id: string | null) => !sellerId || (sellerId === NONE ? id === null : id === sellerId);
+    const total = weeklyMetrics(rows.filter((o) => wanted(o.sellerId)), w, now);
+
+    // Vendedores (rol de vendedor) siempre aparecen, aunque estén en ceros; quien más vende con algo que reportar
+    const sellers = await this.users.find({ where: { role: ROLES.SELLER }, order: { fullName: 'ASC' } });
+    const names = new Map<string, string>(entities.filter((o) => o.seller).map((o) => [o.seller.id, o.seller.fullName]));
+    sellers.forEach((u) => names.set(u.id, u.fullName));
+    const ids = new Set<string | null>(sellers.filter((u) => !u.deletedAt).map((u) => u.id));
+    for (const [k, m] of groups) if (k !== null || hasActivity(m)) ids.add(k);
+    const empty = weeklyMetrics([], w, now);
+    const table = [...ids]
+      .filter(wanted)
+      .map((id) => ({ id, name: id === null ? 'Sin vendedor' : names.get(id) ?? 'Sin nombre', m: groups.get(id) ?? empty }))
+      .filter((r) => r.id !== null || hasActivity(r.m))
+      .sort((a, b) => b.m.closedAmount - a.m.closedAmount || a.name.localeCompare(b.name, 'es'));
+
+    const unassigned = groups.get(null);
+    const used = new Set<string>();
+    const mark = (list: ReportOrder[]) => list.forEach((o) => used.add(o.id));
+    for (const r of table) Object.values(r.m).forEach((v) => Array.isArray(v) && mark(v));
+    Object.values(total).forEach((v) => Array.isArray(v) && mark(v));
+    if (unassigned) mark([...unassigned.following, ...unassigned.toClose]);
+
+    return {
+      week: {
+        monday: w.monday,
+        sunday: w.sunday,
+        current: w.monday === current.monday,
+        previous: weekOf(new Date(w.from.getTime() - 86_400_000).toISOString().slice(0, 10))!.monday,
+        next: w.monday < current.monday ? weekOf(new Date(w.to.getTime() + 12 * 3_600_000).toISOString().slice(0, 10))!.monday : null,
+      },
+      total: idsOf(total),
+      sellers: table.map((r) => ({ id: r.id, name: r.name, ...idsOf(r.m) })),
+      lossReasons: lossReasons(total.lost).map((r) => ({ reason: r.reason, ids: r.orders.map((o) => o.id) })),
+      withoutSeller: { ids: unassigned ? [...unassigned.following, ...unassigned.toClose].map((o) => o.id) : [] },
+      sellerOptions: sellers.filter((u) => !u.deletedAt).map((u) => ({ id: u.id, name: u.fullName })),
+      orders: rows
+        .filter((o) => used.has(o.id))
+        .map((o) => ({
+          id: o.id,
+          folio: o.folio,
+          status: o.status,
+          clientName: o.client.businessName,
+          sellerName: o.seller?.fullName ?? null,
+          amount: o.quotedAmount,
+          prospectChannel: o.prospectChannel ?? null,
+          rejectionReason: o.rejectionReason ?? null,
+          lastContactAt: lastContact(o),
+          daysWithoutContact: daysWithoutContact(o, now),
+        })),
+    };
+  }
+}

@@ -10,16 +10,19 @@ interface FollowUpOrder {
   createdAt: Date;
   updatedAt?: Date | null;
   stageChangedAt?: Date | null;
+  lastContactAt?: Date | null;
 }
 
 /**
- * "⚠️ Requiere seguimiento · hace N días": una orden en Cotización enviada con 3 días o más sin moverse.
- * Cuenta desde que entró a la etapa (Lovable usaba `actualizado_en`, que cambia con cualquier edición).
+ * "⚠️ Requiere seguimiento · hace N días": una orden en Cotización enviada con 3 días o más sin moverse ni contacto.
+ * Cuenta desde lo último entre la entrada a la etapa y el último "Registré contacto" (Lovable usaba `actualizado_en`,
+ * que cambia con cualquier edición).
  * `null` si no aplica. *Cotización enviada* no tiene límite de "detenida", así que no se duplica.
  */
 export const followUpDays = (o: FollowUpOrder, now = new Date()): number | null => {
   if (o.status !== ORDER_STATUS.QUOTE_SENT) return null;
-  const days = Math.floor((now.getTime() - stageStart(o).getTime()) / 86_400_000);
+  const since = Math.max(stageStart(o).getTime(), o.lastContactAt?.getTime() ?? 0);
+  const days = Math.floor((now.getTime() - since) / 86_400_000);
   return days >= QUOTE_FOLLOW_UP_DAYS ? days : null;
 };
 

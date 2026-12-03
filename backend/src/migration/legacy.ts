@@ -29,6 +29,12 @@ export interface LegacyOrden {
   costo_materiales: number | string | null; costo_mano_obra: number | string | null; comision_venta: number | string | null;
   costos_registrados: boolean; utilidad_bruta: number | string | null;
   creado_en: string; actualizado_en: string;
+  /** Reporte Semanal (SQL 0036 de Lovable, 2026-11-25): pueden faltar en exportaciones viejas. */
+  canal_origen?: string | null; ultimo_contacto?: string | null;
+}
+export interface LegacyContacto {
+  id: string; orden_id: string; usuario_id: string | null; usuario_nombre: string | null;
+  medio: string; nota: string | null; creado_en: string;
 }
 export interface LegacyLevantamiento {
   id: string; orden_id: string; tipos_equipo: string[] | null; tipo_equipo: string | null; tipo_piso: string | null;
@@ -69,6 +75,8 @@ export interface LegacyExport {
   catalogos: LegacyCatalogo[];
   cotizaciones: LegacyCotizacion[];
   historial_actividad: LegacyHistorial[];
+  /** Opcional: solo existe en las exportaciones desde el 2026-11-25 (no está en `EXPORT_TABLES`). */
+  contactos_prospecto?: LegacyContacto[];
 }
 
 export const EXPORT_TABLES: Array<keyof LegacyExport> = [

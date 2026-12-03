@@ -5,7 +5,7 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
-import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase } from './helpers';
+import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase, withChannel } from './helpers';
 
 describe('Cobranza y comisiones (e2e)', () => {
   let app: NestExpressApplication;
@@ -13,7 +13,7 @@ describe('Cobranza y comisiones (e2e)', () => {
   let seller1Id: string, seller2Id: string;
   const ids: Record<string, string> = {};
 
-  const post = (a: Agent, url: string, body: object = {}) => a.post(url).set(CSRF).send(body);
+  const post = (a: Agent, url: string, body: Record<string, unknown> = {}) => a.post(url).set(CSRF).send(withChannel(url, body));
   const patch = (a: Agent, url: string, body: object) => a.patch(url).set(CSRF).send(body);
   const me = async (a: Agent) => (await a.get('/api/auth/me')).body.user.id as string;
   const stage = (id: string, status: string) => post(root, `/api/orders/${id}/stage`, { status });

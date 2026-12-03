@@ -65,3 +65,10 @@ export const createStaff = async (
     .expect(204);
   return loginAs(app, { email, password });
 };
+
+/**
+ * Los prospectos de venta piden canal (`specs/reporte-semanal.md`). Las pruebas que no tratan del canal crean con
+ * "Propio" para no repetirlo en cada alta; las que sí, lo mandan (o lo omiten) explícitamente.
+ */
+export const withChannel = (url: string, body: Record<string, unknown>) =>
+  url === '/api/orders' && !('prospectChannel' in body) && body.serviceType !== 'MAINTENANCE' ? { prospectChannel: 'OWN', ...body } : body;

@@ -1,5 +1,5 @@
 import api from './api';
-import type { ProspectOrigin, RejectionReason, ServiceType } from '@/utils/labels';
+import type { ContactMedium, ProspectChannel, ProspectOrigin, RejectionReason, ServiceType } from '@/utils/labels';
 import type { StageKey } from '@/utils/stages';
 
 const resource = '/orders';
@@ -59,6 +59,10 @@ export interface Order {
   followUpDays?: number | null;
   /** Instalada o por cobrar con saldo: "Confirmar Pago" (solo Administración y Dirección) */
   needsPaymentConfirmation?: boolean;
+  /** Canal del prospecto (Reporte Semanal); nulo en órdenes viejas */
+  prospectChannel?: ProspectChannel | null;
+  /** Último contacto: lo fija el servidor (alta y "Registré contacto") */
+  lastContactAt?: string | null;
   prospectOrigin?: ProspectOrigin;
   assignmentNotes?: string | null;
   quotePdfKey?: string | null;
@@ -89,6 +93,8 @@ export interface CreateOrderInput {
   serviceType?: ServiceType;
   notes?: string;
   isMerik?: boolean;
+  /** Obligatorio si no es mantenimiento */
+  prospectChannel?: ProspectChannel;
   // Solo administración
   sellerId?: string;
   prospectOrigin?: ProspectOrigin;
@@ -100,6 +106,7 @@ export type UpdateOrderInput = Partial<{
   serviceType: ServiceType;
   notes: string;
   isMerik: boolean;
+  prospectChannel: ProspectChannel;
   arrivedAt: string;
   sellerId: string | null;
   installerId: string | null;
@@ -120,6 +127,14 @@ export interface HistoryEntry {
   action: string;
   detail: Record<string, unknown> | null;
   userId: string | null;
+  userName: string | null;
+  createdAt: string;
+}
+
+export interface ProspectContact {
+  id: string;
+  medium: ContactMedium;
+  note: string | null;
   userName: string | null;
   createdAt: string;
 }
@@ -151,6 +166,14 @@ export default {
   },
   stage(id: string, payload: { status: StageKey; rejectionReason?: RejectionReason; rejectionNote?: string }) {
     return api.post<Order>(`${resource}/${id}/stage`, payload);
+  },
+  /** Seguimiento comercial: contactos registrados (más reciente primero) */
+  contacts(id: string) {
+    return api.get<{ items: ProspectContact[] }>(`${resource}/${id}/contacts`);
+  },
+  /** "Registré contacto": la fecha y el último contacto los fija el servidor; devuelve la orden actualizada */
+  addContact(id: string, payload: { medium: ContactMedium; note?: string }) {
+    return api.post<Order>(`${resource}/${id}/contacts`, payload);
   },
   history(id: string) {
     return api.get<HistoryEntry[]>(`${resource}/${id}/history`);

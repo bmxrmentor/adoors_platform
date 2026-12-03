@@ -5,7 +5,7 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
-import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase } from './helpers';
+import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase, withChannel } from './helpers';
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32)]);
 const EXE = Buffer.from('MZ\x90\x00\x03\x00\x00\x00 programa');
@@ -15,7 +15,7 @@ describe('Levantamientos y evidencias (e2e)', () => {
   let root: Agent, admin: Agent, seller1: Agent, seller2: Agent, installer: Agent, installer2: Agent;
   let installerId: string;
   const q = (sql: string, params: unknown[] = []) => app.get(DataSource).query(sql, params);
-  const post = (a: Agent, url: string, body: object = {}) => a.post(url).set(CSRF).send(body);
+  const post = (a: Agent, url: string, body: Record<string, unknown> = {}) => a.post(url).set(CSRF).send(withChannel(url, body));
   const put = (a: Agent, url: string, body: object) => a.put(url).set(CSRF).send(body);
   const patch = (a: Agent, url: string, body: object) => a.patch(url).set(CSRF).send(body);
   const status = async (id: string) => (await admin.get(`/api/orders/${id}`)).body.status as string;

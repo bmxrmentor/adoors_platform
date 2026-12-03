@@ -14,11 +14,12 @@ import NativeSelect from '@/components/ui/NativeSelect.vue';
 import ResponsiveModal from '@/components/ui/ResponsiveModal.vue';
 import ClientSearch from '@/components/clients/ClientSearch.vue';
 import ContactImport from '@/components/clients/ContactImport.vue';
+import ChannelPicker from '@/components/followup/ChannelPicker.vue';
 import LocationPicker from '@/components/clients/LocationPicker.vue';
 import { useNotify } from '@/composables/useNotify';
 import type { PickedContact } from '@/utils/contacts';
 import { useSessionStore } from '@/stores/session';
-import { ORIGINS, SERVICE_TO_DEFINE, SERVICE_TYPES, type ProspectOrigin, type ServiceType } from '@/utils/labels';
+import { ORIGINS, SERVICE_TO_DEFINE, SERVICE_TYPES, type ProspectChannel, type ProspectOrigin, type ServiceType } from '@/utils/labels';
 import { ROLE_LABEL } from '@/router/nav';
 
 /**
@@ -38,7 +39,7 @@ const picked = ref<ClientRow | null>(null);
 const form = reactive({
   businessName: '', phone: '', email: '', address: '',
   requiredService: '', serviceType: 'EQUIPMENT_SALE' as ServiceType, notes: '', isMerik: false,
-  sellerId: '', prospectOrigin: 'OWN' as ProspectOrigin, quotedAmount: '',
+  sellerId: '', prospectOrigin: 'OWN' as ProspectOrigin, quotedAmount: '', prospectChannel: null as ProspectChannel | null,
 });
 const sending = ref(false);
 const error = ref<string | null>(null);
@@ -47,9 +48,11 @@ const sellers = ref<StaffUser[]>([]);
 const isOps = computed(() => session.isOperations);
 // Las ventas de equipo se dan de alta solo con cliente y ubicación: el servicio se define en el levantamiento
 const serviceRequired = computed(() => form.serviceType !== 'EQUIPMENT_SALE');
+// Reporte Semanal: todo prospecto de venta dice por qué canal llegó (los mantenimientos no)
+const channelRequired = computed(() => form.serviceType !== 'MAINTENANCE');
 
 const reset = () => {
-  Object.assign(form, { businessName: '', phone: '', email: '', address: '', requiredService: '', serviceType: 'EQUIPMENT_SALE', notes: '', isMerik: false, sellerId: '', prospectOrigin: 'OWN', quotedAmount: '' });
+  Object.assign(form, { businessName: '', phone: '', email: '', address: '', requiredService: '', serviceType: 'EQUIPMENT_SALE', notes: '', isMerik: false, sellerId: '', prospectOrigin: 'OWN', quotedAmount: '', prospectChannel: null });
   mode.value = 'new';
   picked.value = null;
   error.value = null;
@@ -84,12 +87,14 @@ const submit = async () => {
   if (mode.value === 'existing' && !picked.value) return (error.value = 'Elige un cliente de la lista o captura uno nuevo.');
   if (mode.value === 'new' && form.businessName.trim().length < 2) return (error.value = 'Escribe el nombre del cliente.');
   if (serviceRequired.value && form.requiredService.trim().length < 2) return (error.value = 'Describe el servicio requerido.');
+  if (channelRequired.value && !form.prospectChannel) return (error.value = 'Elige cómo llegó el cliente.');
 
   const payload: CreateOrderInput = {
     requiredService: form.requiredService.trim() || SERVICE_TO_DEFINE,
     serviceType: form.serviceType,
     notes: form.notes.trim() || undefined,
     isMerik: form.isMerik || undefined,
+    prospectChannel: channelRequired.value ? form.prospectChannel ?? undefined : undefined,
   };
   if (mode.value === 'existing') payload.clientId = picked.value!.id;
   else payload.client = { businessName: form.businessName.trim(), phone: form.phone.trim() || undefined, email: form.email.trim() || undefined, address: form.address.trim() || undefined };
@@ -149,6 +154,10 @@ const submit = async () => {
       <Field v-slot="{ id }" label="Tipo de servicio" required>
         <NativeSelect :id="id" v-model="form.serviceType"><option v-for="t in SERVICE_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option></NativeSelect>
       </Field>
+      <fieldset v-if="channelRequired">
+        <legend class="t-label mb-2">¿Cómo llegó el cliente? <span class="text-destructive" aria-hidden="true">*</span></legend>
+        <ChannelPicker v-model="form.prospectChannel" :invalid="!!error && !form.prospectChannel" />
+      </fieldset>
       <Field v-slot="{ id }" label="Servicio requerido" :required="serviceRequired" :hint="serviceRequired ? undefined : 'Opcional: se define en el levantamiento técnico'">
         <Textarea :id="id" v-model="form.requiredService" rows="2" />
       </Field>

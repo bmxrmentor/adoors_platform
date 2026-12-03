@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsDateString, IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, ValidateNested } from 'class-validator';
-import { ORDER_STATUS, PROSPECT_ORIGIN, REJECTION_REASON, SERVICE_TYPE } from '../../constants/orders';
+import { CONTACT_MEDIUM, ORDER_STATUS, PROSPECT_CHANNEL, PROSPECT_ORIGIN, REJECTION_REASON, SERVICE_TYPE } from '../../constants/orders';
 
 const trim = ({ value }) => (typeof value === 'string' ? value.trim() : value);
 /** numeric(12,2): hasta 9,999,999,999.99 MXN, máximo 2 decimales. */
@@ -25,6 +25,8 @@ export class CreateOrderDto {
   @ApiPropertyOptional({ enum: SERVICE_TYPE }) @IsOptional() @IsEnum(SERVICE_TYPE) serviceType?: SERVICE_TYPE;
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(4000) notes?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isMerik?: boolean;
+  @ApiPropertyOptional({ enum: PROSPECT_CHANNEL, description: 'Canal del prospecto: obligatorio si no es mantenimiento' })
+  @IsOptional() @IsEnum(PROSPECT_CHANNEL, { message: 'Canal no válido' }) prospectChannel?: PROSPECT_CHANNEL;
 
   // Solo Administración (para el vendedor, 403 con el nombre del campo)
   @ApiPropertyOptional() @IsOptional() @IsUUID() sellerId?: string;
@@ -39,6 +41,7 @@ export class UpdateOrderDto {
   @ApiPropertyOptional({ enum: SERVICE_TYPE }) @IsOptional() @IsEnum(SERVICE_TYPE) serviceType?: SERVICE_TYPE;
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(4000) notes?: string;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isMerik?: boolean;
+  @ApiPropertyOptional({ enum: PROSPECT_CHANNEL }) @IsOptional() @IsEnum(PROSPECT_CHANNEL, { message: 'Canal no válido' }) prospectChannel?: PROSPECT_CHANNEL;
 
   // Instalador (y Administración)
   @ApiPropertyOptional() @IsOptional() @IsDateString() arrivedAt?: string;
@@ -62,6 +65,12 @@ export class ChangeStageDto {
   @ApiProperty({ enum: ORDER_STATUS }) @IsEnum(ORDER_STATUS) status: ORDER_STATUS;
   @ApiPropertyOptional({ enum: REJECTION_REASON }) @IsOptional() @IsEnum(REJECTION_REASON) rejectionReason?: REJECTION_REASON;
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(2000) rejectionNote?: string;
+}
+
+/** "Registré contacto". La fecha y quién lo hizo los pone el servidor. */
+export class ContactDto {
+  @ApiPropertyOptional({ enum: CONTACT_MEDIUM, default: CONTACT_MEDIUM.CALL }) @IsOptional() @IsEnum(CONTACT_MEDIUM, { message: 'Medio no válido' }) medium?: CONTACT_MEDIUM;
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(2000) note?: string;
 }
 
 export class ListOrdersQuery {

@@ -11,7 +11,7 @@ Cada punto es independiente y se puede entregar por separado.
 ## 1 · Alerta "Requiere seguimiento" en Cotización enviada
 
 - **Lovable** (`admin.tsx`, `AlertaSeguimiento`): en el Pipeline General, una tarjeta en *Cotización enviada* con **3 días o más** muestra "⚠️ Requiere seguimiento · hace N días". Cuenta desde `actualizado_en` (cambia con cualquier edición).
-- **Aquí:** el servidor agrega a la orden `followUpDays` (número o `null`) para quien la ve en el pipeline; cuenta desde el **último contacto** (`lastContactAt` del Reporte Semanal; mientras no exista, `stageChangedAt`). El front solo pinta la etiqueta.
+- **Aquí:** el servidor agrega a la orden `followUpDays` (número o `null`) para quien la ve en el pipeline; cuenta desde lo más reciente entre la entrada a la etapa (`stageChangedAt`) y el último "Registré contacto" (`lastContactAt`, desde el Reporte Semanal). El front solo pinta la etiqueta.
 - Regla pura en `orders/utils/card-alerts.ts` (`QUOTE_FOLLOW_UP_DAYS = 3`), con pruebas. No se duplica con "Detenida": *Cotización enviada* no tiene límite en `STAGE_LIMIT_DAYS` (igual que Lovable).
 
 ## 2 · Alerta "Confirmar Pago" en la tarjeta

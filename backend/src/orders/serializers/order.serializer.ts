@@ -63,6 +63,9 @@ export const toOrderView = (o: OrderEntity, role: ROLES | string, extras: ViewEx
     completedAt: o.completedAt ?? null,
     paidAt: o.paidAt ?? null,
     stalledDays: stalledDays(o, now),
+    // Reporte Semanal: canal del prospecto y último contacto (lo fija el servidor)
+    prospectChannel: o.prospectChannel ?? null,
+    lastContactAt: o.lastContactAt ?? null,
     // "Requiere seguimiento": cotización enviada hace 3 días o más (lo ve también el vendedor en lo suyo)
     followUpDays: followUpDays(o, now),
   };

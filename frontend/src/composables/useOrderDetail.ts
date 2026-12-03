@@ -36,6 +36,7 @@ export const describeHistory = (h: HistoryEntry): string => {
   if (h.action === 'PAYMENT_REPORTED') return 'Reportó un abono';
   if (h.action === 'PAYMENT_CONFIRMED') return 'Confirmó un abono';
   if (h.action === 'PAYMENT_REJECTED') return 'Rechazó un abono';
+  if (h.action === 'PROSPECT_CONTACTED') return 'Registró un contacto con el cliente';
   return h.action;
 };
 

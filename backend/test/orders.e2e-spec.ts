@@ -6,7 +6,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import { OrderCostEntity } from '../src/orders/entities/order_cost.entity';
 import { MSG_COSTS_MISSING, MSG_ZERO_AMOUNT } from '../src/orders/utils/order-lifecycle';
-import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase } from './helpers';
+import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase, withChannel } from './helpers';
 import request from 'supertest';
 
 describe('Clientes y órdenes (e2e)', () => {
@@ -15,9 +15,9 @@ describe('Clientes y órdenes (e2e)', () => {
   let installerId: string;
   let orderId: string, clientId: string;
 
-  const post = (a: Agent, url: string, body: object = {}) => a.post(url).set(CSRF).send(body);
+  const post = (a: Agent, url: string, body: Record<string, unknown> = {}) => a.post(url).set(CSRF).send(withChannel(url, body));
   const patch = (a: Agent, url: string, body: object) => a.patch(url).set(CSRF).send(body);
-  const stage = (a: Agent, id: string, body: object) => post(a, `/api/orders/${id}/stage`, body);
+  const stage = (a: Agent, id: string, body: Record<string, unknown>) => post(a, `/api/orders/${id}/stage`, body);
 
   beforeAll(async () => {
     await resetDatabase();
@@ -252,7 +252,8 @@ describe('Clientes y órdenes (e2e)', () => {
       await patch(admin, `/api/orders/${id}`, { quotedAmount: 5000 }).expect(200);
       await stage(admin, id, { status: 'QUOTE_SENT' }).expect(201);
       expect((await admin.get(`/api/orders/${id}`)).body.followUpDays).toBeNull(); // recién enviada
-      await db().query(`UPDATE orders SET "stageChangedAt" = now() - interval '4 days' WHERE id = $1`, [id]);
+      // El alta cuenta como contacto: se mueven atrás la etapa y el último contacto
+      await db().query(`UPDATE orders SET "stageChangedAt" = now() - interval '4 days', "lastContactAt" = now() - interval '6 days' WHERE id = $1`, [id]);
       expect((await admin.get(`/api/orders/${id}`)).body.followUpDays).toBe(4);
       expect((await seller1.get(`/api/orders/${id}`)).body.followUpDays).toBe(4);
     });
@@ -293,6 +294,75 @@ describe('Clientes y órdenes (e2e)', () => {
       await patch(admin, `/api/orders/${o.id}`, { installerId }).expect(200);
       await patch(director, `/api/users/${installerId}`, { status: 'DISABLED' }).expect(200);
       expect((await admin.get(`/api/orders/${o.id}`)).body.installer).toBeNull();
+    });
+  });
+
+  describe('Reporte Semanal: canal y "Registré contacto"', () => {
+    const db = () => app.get(DataSource);
+    const raw = (a: Agent, body: Record<string, unknown>) => a.post('/api/orders').set(CSRF).send(body);
+    let mine: string;
+
+    it('el canal es obligatorio en prospectos de venta, no en mantenimientos; el alta cuenta como último contacto', async () => {
+      const res = await raw(seller1, { client: { businessName: 'Sin canal SA' }, requiredService: 'Puerta' }).expect(400);
+      expect(res.body.message).toMatch(/canal/);
+      await raw(seller1, { client: { businessName: 'Canal raro' }, requiredService: 'Puerta', prospectChannel: 'TIKTOK' }).expect(400);
+      await raw(seller1, { client: { businessName: 'Mantenimiento' }, requiredService: 'Ajuste', serviceType: 'MAINTENANCE' }).expect(201);
+      const o = (await raw(seller1, { client: { businessName: 'Canal Anuncio' }, requiredService: 'Cortina', prospectChannel: 'AD' }).expect(201)).body;
+      expect(o.prospectChannel).toBe('AD');
+      expect(Math.abs(new Date(o.lastContactAt).getTime() - new Date(o.createdAt).getTime())).toBeLessThan(5000);
+      mine = o.id;
+    });
+
+    it('el vendedor cambia el canal y registra contactos solo en lo suyo (ajeno 404, instalador 401)', async () => {
+      expect((await patch(seller1, `/api/orders/${mine}`, { prospectChannel: 'REFERRAL' }).expect(200)).body.prospectChannel).toBe('REFERRAL');
+      await patch(seller2, `/api/orders/${mine}`, { prospectChannel: 'OWN' }).expect(404);
+      await post(seller2, `/api/orders/${mine}/contacts`, { medium: 'CALL' }).expect(404);
+      await seller2.get(`/api/orders/${mine}/contacts`).expect(404);
+      await post(installer, `/api/orders/${mine}/contacts`, {}).expect(401);
+      await installer.get(`/api/orders/${mine}/contacts`).expect(401);
+      await post(seller1, `/api/orders/${mine}/contacts`, { medium: 'FAX' }).expect(400);
+    });
+
+    it('"Registré contacto": el servidor fija la fecha y el último contacto, con historial; no acepta lastContactAt', async () => {
+      await db().query(`UPDATE orders SET "lastContactAt" = now() - interval '10 days' WHERE id = $1`, [mine]);
+      await patch(seller1, `/api/orders/${mine}`, { lastContactAt: '2020-01-01T00:00:00Z' }).expect(400);
+      const before = Date.now();
+      const o = (await post(seller1, `/api/orders/${mine}/contacts`, { medium: 'WHATSAPP', note: '  Lo platica con su socio  ' }).expect(201)).body;
+      expect(new Date(o.lastContactAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
+      await post(admin, `/api/orders/${mine}/contacts`, {}).expect(201); // por omisión, llamada
+      const list = (await seller1.get(`/api/orders/${mine}/contacts`).expect(200)).body.items;
+      expect(list.map((c) => [c.medium, c.note])).toEqual([['CALL', null], ['WHATSAPP', 'Lo platica con su socio']]);
+      expect(list[1].userName).toBeTruthy();
+      const history = (await admin.get(`/api/orders/${mine}/history`).expect(200)).body;
+      expect(JSON.stringify(history)).toContain('PROSPECT_CONTACTED');
+    });
+
+    it('el reporte es de Administración y Dirección (vendedor e instalador 401) y valida la semana', async () => {
+      await seller1.get('/api/dashboard/weekly').expect(401);
+      await installer.get('/api/dashboard/weekly').expect(401);
+      await admin.get('/api/dashboard/weekly?week=2026-02-31').expect(400);
+      await admin.get('/api/dashboard/weekly?sellerId=juan').expect(400);
+      const r = (await director.get('/api/dashboard/weekly').expect(200)).body;
+      expect(r.week.current).toBe(true);
+      expect(r.week.next).toBeNull();
+      // Lo creado en esta prueba cae en la semana actual: nuevos (sin mantenimientos) y en seguimiento
+      expect(r.total.newProspects.ids).toContain(mine);
+      expect(r.total.following.ids).toContain(mine);
+      const names = new Set(r.orders.map((o) => o.clientName));
+      expect(names.has('Mantenimiento')).toBe(false);
+      const row = r.orders.find((o) => o.id === mine);
+      expect(row).toMatchObject({ prospectChannel: 'REFERRAL', daysWithoutContact: 0 });
+      expect(row).not.toHaveProperty('profit');
+      // Cada vendedor (rol de vendedor) aparece aunque esté en ceros
+      expect(r.sellerOptions.length).toBeGreaterThanOrEqual(2);
+      expect(r.sellers.some((s) => s.newProspects.ids.includes(mine))).toBe(true);
+      // Filtro por vendedor: el otro no ve esa orden
+      const v2 = (await admin.get('/api/auth/me').expect(200)).body; // solo para tener un id válido distinto
+      const other = (await admin.get(`/api/dashboard/weekly?sellerId=${v2.user.id}`).expect(200)).body;
+      expect(other.total.newProspects.ids).not.toContain(mine);
+      const past = (await admin.get(`/api/dashboard/weekly?week=${r.week.previous}`).expect(200)).body;
+      expect(past.week.next).toBe(r.week.monday);
+      expect(past.total.newProspects.ids).not.toContain(mine);
     });
   });
 });

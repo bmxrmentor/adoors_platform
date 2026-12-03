@@ -5,14 +5,14 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import { InstallationEvidenceEntity } from '../src/evidence/entities/installation_evidence.entity';
-import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase } from './helpers';
+import { Agent, CSRF, SUPERADMIN, createApp, createStaff, loginAs, resetDatabase, withChannel } from './helpers';
 
 describe('Dashboards (e2e)', () => {
   let app: NestExpressApplication;
   let root: Agent, director: Agent, admin: Agent, seller: Agent, other: Agent, installer: Agent;
   let sellerId: string, installerId: string, adminId: string;
 
-  const post = (a: Agent, url: string, body: object = {}) => a.post(url).set(CSRF).send(body);
+  const post = (a: Agent, url: string, body: Record<string, unknown> = {}) => a.post(url).set(CSRF).send(withChannel(url, body));
   const patch = (a: Agent, url: string, body: object) => a.patch(url).set(CSRF).send(body);
   const put = (a: Agent, url: string, body: object) => a.put(url).set(CSRF).send(body);
   const me = async (a: Agent) => (await a.get('/api/auth/me')).body.user.id as string;

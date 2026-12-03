@@ -2,7 +2,7 @@ import { GLOBAL_FINANCE_ROLES, isOperations, ROLES } from '../../constants/roles
 import { ORDER_STATUS } from '../../constants/orders';
 
 /** Campos que el VENDEDOR puede cambiar en una orden propia. El resto es de Administración. */
-export const SELLER_EDITABLE_FIELDS = ['requiredService', 'serviceType', 'notes', 'status', 'isMerik', 'rejectionReason', 'rejectionNote'] as const;
+export const SELLER_EDITABLE_FIELDS = ['requiredService', 'serviceType', 'notes', 'status', 'isMerik', 'rejectionReason', 'rejectionNote', 'prospectChannel'] as const;
 
 /**
  * Campos que el INSTALADOR puede cambiar en una orden asignada.

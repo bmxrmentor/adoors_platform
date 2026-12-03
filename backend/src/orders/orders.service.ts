@@ -3,15 +3,16 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Brackets, DataSource, EntityManager, In, QueryFailedError, Repository, SelectQueryBuilder } from 'typeorm';
 import { OrderEntity } from './entities/order.entity';
 import { OrderCostEntity } from './entities/order_cost.entity';
+import { ProspectContactEntity } from './entities/prospect_contact.entity';
 import { ClientEntity } from '../clients/entities/client.entity';
 import { UserEntity } from '../users/entities/user.entity';
 import { InstallationEvidenceEntity } from '../evidence/entities/installation_evidence.entity';
 import { ActivityService } from '../audit/activity.service';
 import { isOperations, ROLES } from '../constants/roles';
 import { USER_STATUS } from '../constants/users';
-import { ORDER_STATUS, PROSPECT_ORIGIN, SERVICE_TYPE, STAGE_LIMIT_DAYS } from '../constants/orders';
+import { CONTACT_MEDIUM, ORDER_STATUS, PROSPECT_ORIGIN, SERVICE_TYPE, STAGE_LIMIT_DAYS } from '../constants/orders';
 import { Actor } from '../users/services/users.service';
-import { ChangeStageDto, CreateOrderDto, ListOrdersQuery, UpdateOrderDto } from './dto/order.dto';
+import { ChangeStageDto, ContactDto, CreateOrderDto, ListOrdersQuery, UpdateOrderDto } from './dto/order.dto';
 import { applyStageDates, EMPTY_STAGE_DATES, finalizeBlock } from './utils/order-lifecycle';
 import { forbiddenFields } from './utils/order-permissions';
 import { rejectionBlock, stageTransitionBlock } from './utils/order-transitions';
@@ -169,6 +170,10 @@ export class OrdersService {
     const bad = forbiddenFields(actor.role, keys);
     if (bad.length) throw forbidden(bad);
     if (!!dto.clientId === !!dto.client) throw new BadRequestException('Indica un cliente existente (clientId) o uno nuevo (client), no ambos ni ninguno');
+    // Reporte Semanal: todo prospecto de venta dice por qué canal llegó (los mantenimientos no)
+    if ((dto.serviceType ?? SERVICE_TYPE.EQUIPMENT_SALE) !== SERVICE_TYPE.MAINTENANCE && !dto.prospectChannel) {
+      throw new BadRequestException('Elige cómo llegó el cliente (canal del prospecto)');
+    }
 
     for (let attempt = 0; ; attempt++) {
       try {
@@ -208,6 +213,7 @@ export class OrdersService {
 
     const dates = applyStageDates(null, ORDER_STATUS.NEW_CONTACT, EMPTY_STAGE_DATES);
     const folio = makeFolio();
+    const now = new Date();
     const order = await m.getRepository(OrderEntity).save(
       m.getRepository(OrderEntity).create({
         folio,
@@ -220,6 +226,8 @@ export class OrdersService {
         prospectOrigin: dto.prospectOrigin ?? PROSPECT_ORIGIN.OWN,
         isMerik: dto.isMerik ?? false,
         notes: dto.notes || null,
+        prospectChannel: dto.prospectChannel ?? null,
+        lastContactAt: now, // el alta cuenta como primer contacto (Lovable: `ultimo_contacto` = alta)
         ...dates,
       }),
     );
@@ -250,7 +258,7 @@ export class OrdersService {
         (order as any)[field] = value;
       };
 
-      for (const field of ['requiredService', 'serviceType', 'notes', 'isMerik', 'commissionPaid', 'prospectOrigin', 'isWarranty', 'assignmentNotes', 'installerNotes'] as const) {
+      for (const field of ['requiredService', 'serviceType', 'notes', 'isMerik', 'commissionPaid', 'prospectOrigin', 'prospectChannel', 'isWarranty', 'assignmentNotes', 'installerNotes'] as const) {
         if (field in patch) set(field, patch[field] === '' ? null : patch[field]);
       }
       for (const field of ['quotedAmount', 'downPayment', 'sellerCommission'] as const) {
@@ -330,6 +338,49 @@ export class OrdersService {
         userId: actor.id,
         detail: { from, to, ...(to === ORDER_STATUS.REJECTED ? { rejectionReason: dto.rejectionReason } : {}) },
       });
+    });
+    return this.get(id, actor);
+  }
+
+  // ───────────── seguimiento comercial (Reporte Semanal) ─────────────
+
+  /** Contactos de la orden, del más reciente al más viejo (vendedor: solo de las suyas; ajena → 404). */
+  async contacts(id: string, actor: Actor) {
+    if (actor.role === ROLES.INSTALLER) throw new NotFoundException('Orden no encontrada');
+    await this.findScoped(id, actor);
+    const rows = await this.ds.getRepository(ProspectContactEntity).find({
+      where: { order: { id } },
+      relations: { user: true },
+      order: { createdAt: 'DESC' },
+      take: 50,
+    });
+    return {
+      items: rows.map((c) => ({ id: c.id, medium: c.medium, note: c.note, userName: c.user?.fullName ?? c.userName, createdAt: c.createdAt })),
+    };
+  }
+
+  /**
+   * "Registré contacto": guarda el contacto y actualiza `lastContactAt` con su historial, todo en una transacción.
+   * La fecha y quién lo hizo los pone el servidor. En una orden cerrada se permite (es historial).
+   */
+  async addContact(id: string, dto: ContactDto, actor: Actor) {
+    if (actor.role === ROLES.INSTALLER) throw new NotFoundException('Orden no encontrada');
+    await this.findScoped(id, actor);
+    await this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [id]);
+      const order = await this.findScoped(id, actor, m);
+      const user = await m.getRepository(UserEntity).findOne({ where: { id: actor.id } });
+      const contact = await m.getRepository(ProspectContactEntity).save(
+        m.getRepository(ProspectContactEntity).create({
+          order: { id } as OrderEntity,
+          user: user ? ({ id: user.id } as UserEntity) : null,
+          userName: user?.fullName ?? null,
+          medium: dto.medium ?? CONTACT_MEDIUM.CALL,
+          note: dto.note || null,
+        }),
+      );
+      await m.getRepository(OrderEntity).update({ id }, { lastContactAt: contact.createdAt });
+      await this.activity.log(m, { action: 'PROSPECT_CONTACTED', orderId: id, folio: order.folio, userId: actor.id, detail: { medium: contact.medium } });
     });
     return this.get(id, actor);
   }

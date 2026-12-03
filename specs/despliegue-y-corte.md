@@ -224,4 +224,10 @@ Lista corta para hoy, con los comandos exactos. Se corre desde `backend/` y usa 
 Antes de mover el DNS no hay nada que revertir: Lovable sigue intacto y la base nueva se puede vaciar de nuevo. Con el respaldo `adoors-antes-del-corte-<fecha>.dump` se restaura el estado previo: `pg_restore -d <base> --clean --no-owner <archivo>`. Después del DNS, si algo grave aparece, se devuelve el registro `A` a `185.158.133.1` (por eso el TTL de 300 s). **No apagar ni borrar Lovable hoy.**
 
 ### Pendiente fuera de este corte
+- **Reporte Semanal (después del corte).** El corte corre con el código anterior a canal / último contacto / contactos. **Conservar el `export.json` del corte** (ya trae `canal_origen`, `ultimo_contacto` y `contactos_prospecto`). Cuando se suba esta función: `git push` → Railway aplica la migración `WeeklyReport` al arrancar → desde `backend/`:
+  ```bash
+  NODE_ENV=prod pnpm migrate:weekly migration-data/export.json            # ensayo: dice cuántos canales, últimos contactos y contactos trae
+  NODE_ENV=prod pnpm migrate:weekly migration-data/export.json --apply    # se puede repetir: no duplica ni pisa lo capturado después
+  ```
+  Luego comparar una semana del Reporte Semanal contra el de Lovable (`reporte-semanal.md` §08).
 - **Ligas de cotización ya mandadas por WhatsApp.** En Lovable eran URLs públicas de Supabase Storage (`documentos_cotizaciones`), no de `adoors.com.mx`. Dejan de abrir cuando se apague ese proyecto. Qué hacer con ellas se decide cuando se vea el formato real de una liga mandada.

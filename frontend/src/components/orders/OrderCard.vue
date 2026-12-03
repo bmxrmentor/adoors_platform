@@ -1,22 +1,32 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { AlertTriangle, MapPin } from '@lucide/vue';
+import { computed, ref } from 'vue';
+import { AlertTriangle, MapPin, MessageSquarePlus } from '@lucide/vue';
 import type { Order } from '@/api/orders';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import ContactDialog from '@/components/followup/ContactDialog.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { useSessionStore } from '@/stores/session';
 import { formatMXN } from '@/utils/format';
-import { serviceTypeLabel } from '@/utils/labels';
+import { channelLabel, serviceTypeLabel } from '@/utils/labels';
 import { STAGES, type StageKey } from '@/utils/stages';
 
-/** Tarjeta del Kanban y de la lista. Muestra solo lo que el backend mandó para este rol. */
-const props = defineProps<{ order: Order; showStage?: boolean; draggable?: boolean; moveTargets?: StageKey[] }>();
-const emit = defineEmits<{ open: [order: Order]; move: [order: Order, to: StageKey] }>();
+/**
+ * Tarjeta del Kanban y de la lista. Muestra solo lo que el backend mandó para este rol.
+ * `contactable` (Pipeline Personal): "Registré contacto" en los prospectos activos de venta.
+ */
+const props = defineProps<{ order: Order; showStage?: boolean; draggable?: boolean; moveTargets?: StageKey[]; contactable?: boolean }>();
+const emit = defineEmits<{ open: [order: Order]; move: [order: Order, to: StageKey]; changed: [order: Order] }>();
 const session = useSessionStore();
 
 const hasAmount = computed(() => props.order.quotedAmount !== undefined && props.order.quotedAmount !== null);
 const showBalance = computed(() => (props.order.downPayment ?? 0) > 0 && props.order.balance !== null && props.order.balance !== undefined);
+
+const ACTIVE: StageKey[] = ['NEW_CONTACT', 'WAITING_QUOTE', 'QUOTE_SENT'];
+const canContact = computed(() => props.contactable && props.order.serviceType !== 'MAINTENANCE' && ACTIVE.includes(props.order.status));
+const channel = computed(() => channelLabel(props.order.prospectChannel));
+const contactOpen = ref(false);
 
 const onDragStart = (e: DragEvent) => {
   e.dataTransfer?.setData('text/plain', props.order.id);
@@ -46,6 +56,7 @@ const onDragStart = (e: DragEvent) => {
         <Badge variant="outline" :class="order.serviceType === 'MAINTENANCE' ? 'border-service-maintenance text-service-maintenance' : 'border-primary text-primary'">{{ serviceTypeLabel(order.serviceType) }}</Badge>
         <Badge v-if="order.isMerik" class="bg-merik text-primary-foreground">MERIK</Badge>
         <Badge v-if="order.isWarranty" variant="secondary">Garantía</Badge>
+        <Badge v-if="channel" variant="outline" class="border-arena bg-arena/20 text-arena-ink">{{ channel }}</Badge>
         <Badge v-if="order.stalledDays" variant="destructive">Detenida {{ order.stalledDays }} d</Badge>
         <Badge v-if="order.followUpDays" variant="destructive"><AlertTriangle aria-hidden="true" /> Requiere seguimiento · hace {{ order.followUpDays }} días</Badge>
         <Badge v-if="order.needsPaymentConfirmation" variant="outline" class="border-arena bg-arena/20 text-arena-ink"><AlertTriangle aria-hidden="true" /> Confirmar pago</Badge>
@@ -56,6 +67,11 @@ const onDragStart = (e: DragEvent) => {
       <p v-if="order.seller && session.isOperations" class="t-body-sm mt-1 text-muted-foreground">Vendedor: {{ order.seller.fullName }}</p>
       <p v-if="order.installer && session.isOperations" class="t-body-sm text-muted-foreground">Técnico: {{ order.installer.fullName }}</p>
     </button>
+
+    <Button v-if="canContact" variant="outline" size="sm" class="mt-3 w-full" :aria-label="`Registré contacto con ${order.client.businessName}`" @click="contactOpen = true">
+      <MessageSquarePlus aria-hidden="true" /> Registré contacto
+    </Button>
+    <ContactDialog v-if="canContact" v-model:open="contactOpen" :order-id="order.id" :folio="order.folio" @saved="emit('changed', $event)" />
 
     <!-- Alternativa al arrastre: sirve con teclado y con un pulgar -->
     <div v-if="moveTargets?.length" class="mt-3">
