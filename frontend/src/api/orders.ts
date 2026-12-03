@@ -67,6 +67,8 @@ export interface Order {
   assignmentNotes?: string | null;
   quotePdfKey?: string | null;
   costsRecorded?: boolean;
+  /** Solo en el tablero de Administración: clave de la foto de portada de la tarjeta */
+  coverKey?: string | null;
 }
 
 export interface OrderList {

@@ -21,6 +21,7 @@ import { stalledDays } from './utils/stalled-orders';
 import { PIPELINE_PENDING_STATUSES, SELLER_PENDING_STATUSES } from './utils/pending-orders';
 import { roundMoney, toCents } from '../utils/money';
 import { toOrderView } from './serializers/order.serializer';
+import { CoverEvidence, coverKeys, CoverSurvey } from './utils/cover-photo';
 
 const isAdmin = isOperations;
 const MAX_FUTURE_MS = 24 * 3_600_000;
@@ -62,9 +63,27 @@ export class OrdersService {
     return new Set(rows.map((r) => r.orderId));
   }
 
-  private async present(orders: OrderEntity[], actor: Actor) {
+  /** Portadas de las tarjetas: clave de la primera foto de levantamiento o evidencia de cada orden. */
+  private async covers(orders: OrderEntity[]): Promise<Map<string, string>> {
+    if (!orders.length) return new Map();
+    const ids = orders.map((o) => o.id);
+    const surveys: CoverSurvey[] = await this.ds.query(
+      `SELECT "orderId", "photoKeys", "createdAt" FROM surveys WHERE "orderId" = ANY($1) AND cardinality("photoKeys") > 0`,
+      [ids],
+    );
+    const evidence: CoverEvidence[] = await this.ds.query(
+      `SELECT "orderId", "photoKeys", "beforePhotoKeys", "completedAt" FROM installation_evidence
+        WHERE "orderId" = ANY($1) AND cardinality("photoKeys") + cardinality("beforePhotoKeys") > 0`,
+      [ids],
+    );
+    return coverKeys(surveys, evidence);
+  }
+
+  /** `withCovers`: el tablero de Administración lleva la portada de cada tarjeta (como el Pipeline General de Lovable). */
+  private async present(orders: OrderEntity[], actor: Actor, withCovers = false) {
     const recorded = isAdmin(actor.role) ? await this.costsRecorded(orders) : new Set<string>();
-    return orders.map((o) => toOrderView(o, actor.role, { costsRecorded: recorded.has(o.id) }));
+    const covers = withCovers && isAdmin(actor.role) ? await this.covers(orders) : null;
+    return orders.map((o) => toOrderView(o, actor.role, { costsRecorded: recorded.has(o.id), ...(covers ? { coverKey: covers.get(o.id) ?? null } : {}) }));
   }
 
   private filtered(qb: SelectQueryBuilder<OrderEntity>, query: ListOrdersQuery, actor: Actor) {
@@ -103,7 +122,7 @@ export class OrdersService {
   /** Tablero Kanban: todas las órdenes visibles (el front las agrupa por etapa). */
   async board(query: ListOrdersQuery, actor: Actor) {
     const orders = await this.filtered(this.baseQuery(actor), query, actor).orderBy('o.stageChangedAt', 'DESC', 'NULLS LAST').take(BOARD_LIMIT).getMany();
-    return { items: await this.present(orders, actor) };
+    return { items: await this.present(orders, actor, true) };
   }
 
   /**

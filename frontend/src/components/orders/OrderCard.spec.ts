@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/api/files', () => ({ default: { url: () => Promise.resolve({ data: { url: 'blob:portada' } }) } }));
 import { createApp, h, nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import type { Order } from '@/api/orders';
@@ -44,5 +46,23 @@ describe('OrderCard: Reporte Semanal', () => {
     expect(await mount(order())).not.toContain('Registré contacto'); // pipeline general
     expect(await mount(order({ status: 'APPROVED' }), { contactable: true })).not.toContain('Registré contacto');
     expect(await mount(order({ serviceType: 'MAINTENANCE' }), { contactable: true })).not.toContain('Registré contacto');
+  });
+});
+
+describe('OrderCard: portada', () => {
+  it('con portada pinta la foto como botón aparte del detalle; sin portada no', async () => {
+    const pinia = createPinia();
+    setActivePinia(pinia);
+    const el = document.createElement('div');
+    const opened: string[] = [];
+    createApp({ render: () => h(OrderCard, { order: order({ coverKey: 'surveys/o1/a.jpg' }), onOpen: () => opened.push('detalle') }) }).use(pinia).mount(el);
+    await new Promise((r) => setTimeout(r, 20));
+    const photo = el.querySelector('[aria-label="Abrir foto: Foto de ORD-1"]') as HTMLButtonElement;
+    expect(photo).toBeTruthy();
+    expect(el.querySelector('img')?.getAttribute('src')).toBe('blob:portada');
+    photo.click();
+    expect(opened).toEqual([]);
+    expect(await mount(order())).not.toContain('Abrir foto');
+    expect((await (async () => { const d = document.createElement('div'); createApp({ render: () => h(OrderCard, { order: order() }) }).use(pinia).mount(d); await nextTick(); return d.querySelector('img'); })())).toBeNull();
   });
 });

@@ -5,6 +5,8 @@ import type { Order } from '@/api/orders';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import ContactDialog from '@/components/followup/ContactDialog.vue';
+import PhotoLightbox from '@/components/evidence/PhotoLightbox.vue';
+import SignedImage from '@/components/evidence/SignedImage.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { useSessionStore } from '@/stores/session';
@@ -27,6 +29,9 @@ const ACTIVE: StageKey[] = ['NEW_CONTACT', 'WAITING_QUOTE', 'QUOTE_SENT'];
 const canContact = computed(() => props.contactable && props.order.serviceType !== 'MAINTENANCE' && ACTIVE.includes(props.order.status));
 const channel = computed(() => channelLabel(props.order.prospectChannel));
 const contactOpen = ref(false);
+// Portada estilo Trello (Pipeline General): tocarla abre la foto grande sin abrir el detalle
+const coverOpen = ref(false);
+const coverKeys = computed(() => (props.order.coverKey ? [props.order.coverKey] : []));
 
 const onDragStart = (e: DragEvent) => {
   e.dataTransfer?.setData('text/plain', props.order.id);
@@ -41,6 +46,10 @@ const onDragStart = (e: DragEvent) => {
     :class="draggable && 'cursor-grab active:cursor-grabbing'"
     @dragstart="onDragStart"
   >
+    <div v-if="order.coverKey" class="-mx-1 -mt-1 mb-3 aspect-video">
+      <SignedImage :file-key="order.coverKey" :alt="`Foto de ${order.folio}`" :opens-tab="false" @open="coverOpen = true" />
+    </div>
+    <PhotoLightbox v-if="order.coverKey" v-model:open="coverOpen" :keys="coverKeys" :label="`Foto de ${order.folio}`" />
     <button type="button" class="block w-full text-left" :aria-label="`Abrir ${order.folio}: ${order.client.businessName}`" @click="emit('open', order)">
       <div class="flex items-start justify-between gap-2">
         <p class="t-label text-muted-foreground">{{ order.folio }}</p>

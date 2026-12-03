@@ -71,6 +71,18 @@ describe('Levantamientos y evidencias (e2e)', () => {
       expect(await q('SELECT count(*)::int n FROM surveys WHERE "orderId" = $1', [o])).toEqual([{ n: 1 }]);
     });
 
+    it('portada: el tablero de Administración trae la primera foto del levantamiento; el vendedor y el detalle no', async () => {
+      const photo = (await admin.get(`/api/orders/${o}/survey`).expect(200)).body.survey.photoKeys[0];
+      const card = (await admin.get('/api/orders/board').expect(200)).body.items.find((x) => x.id === o);
+      expect(card.coverKey).toBe(photo);
+      const other = (await admin.get('/api/orders/board').expect(200)).body.items.find((x) => x.id !== o && !x.coverKey);
+      if (other) expect(other.coverKey).toBeNull();
+      expect((await seller1.get('/api/orders/board').expect(200)).body.items.find((x) => x.id === o)).not.toHaveProperty('coverKey');
+      expect((await admin.get(`/api/orders/${o}`).expect(200)).body).not.toHaveProperty('coverKey');
+      // Administración puede abrir esa foto
+      await admin.get('/api/files/url').query({ key: photo }).expect(200);
+    });
+
     it('lo ajeno es 404; instalador solo lee el suyo y no escribe', async () => {
       await seller2.get(`/api/orders/${o}/survey`).expect(404);
       await put(seller2, `/api/orders/${o}/survey`, survey()).expect(404);

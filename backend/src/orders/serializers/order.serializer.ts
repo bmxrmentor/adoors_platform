@@ -6,6 +6,8 @@ import { followUpDays, needsPaymentConfirmation } from '../utils/card-alerts';
 
 export interface ViewExtras {
   costsRecorded: boolean;
+  /** Solo en el tablero de Administración: clave de la foto de portada (o `null`). */
+  coverKey?: string | null;
 }
 
 const person = (u?: { id: string; fullName: string; phone?: string | null } | null) =>
@@ -77,6 +79,7 @@ export const toOrderView = (o: OrderEntity, role: ROLES | string, extras: ViewEx
     installerNotes: o.installerNotes ?? null,
     quotePdfKey: o.quotePdfKey ?? null,
     costsRecorded: extras.costsRecorded,
+    ...(extras.coverKey !== undefined ? { coverKey: extras.coverKey } : {}),
     // "Confirmar Pago": instalada o por cobrar con saldo (solo Administración y Dirección)
     needsPaymentConfirmation: needsPaymentConfirmation(o),
   };

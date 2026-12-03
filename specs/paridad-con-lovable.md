@@ -34,6 +34,11 @@ Cada punto es independiente y se puede entregar por separado.
 - `POST /api/auth/change-password` (`{ currentPassword, newPassword }`): exige la actual, aplica la regla de contraseña, cierra las **demás** sesiones (`sessionVersion`) y deja viva la actual (cookie nueva). Límite de intentos como el login.
 - En el menú, junto al nombre: "Cambiar contraseña". Resuelve el pendiente de `auth-y-personal.md` §09 (ya se podría obligar a cambiar la contraseña inicial en un paso posterior).
 
+## 5b · Foto de portada en las tarjetas del Pipeline General
+
+- **Lovable** (`portada-orden.tsx`): cada tarjeta del Pipeline General muestra, estilo Trello, la primera foto del levantamiento (si no hay, la de la evidencia); al tocarla se abre grande sin abrir el detalle.
+- **Aquí:** `GET /api/orders/board` agrega `coverKey` **solo para Administración/Dirección** (regla pura `orders/utils/cover-photo.ts`: levantamiento más viejo con fotos → evidencia después → antes). La tarjeta la pinta con `SignedImage` y abre `PhotoLightbox`. `SignedImage` pide la URL firmada solo cuando la miniatura está por verse (un tablero con ~80 portadas ya no firma todas al abrir).
+
 ## 6 · Al terminar el corte (operativo, sin código)
 
 - **Seguimiento 6 meses:** definir el **corte inicial** (`followUpSince` = fecha del corte menos 6 meses) desde la propia vista, para que no aparezca toda la historia de Lovable como pendiente (`seguimiento-mantenimientos.md` §09).
@@ -57,6 +62,7 @@ Cada punto es independiente y se puede entregar por separado.
 - [x] 2 · "Confirmar Pago" con pruebas de borde y solo para Administración/Dirección.
 - [x] 3 · Cerrar con cambios pide confirmación; sin cambios cierra directo.
 - [x] 4 · Tabla en escritorio y tarjetas en celular, con sus 4 estados.
+- [x] 5b · Portada: prueba de la regla y e2e (solo el tablero de Administración la trae; el vendedor y el detalle no).
 - [x] 5 · e2e de cambio de contraseña: actual incorrecta → 400; débil → 400; las otras sesiones mueren y la actual sigue.
 - [ ] 6 · Hecho después del corte.
 
