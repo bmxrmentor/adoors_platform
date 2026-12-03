@@ -117,7 +117,7 @@ const submit = async () => {
 </script>
 
 <template>
-  <ResponsiveModal v-model:open="open" title="Nuevo prospecto" description="Cliente y servicio. El folio se genera solo." wide>
+  <ResponsiveModal v-model:open="open" title="Nuevo prospecto" description="Cliente y servicio. El folio se genera solo." wide guard>
     <form id="prospect-form" class="flex flex-col gap-4" novalidate @submit.prevent="submit">
       <p v-if="error" role="alert" class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">{{ error }}</p>
 
@@ -170,8 +170,8 @@ const submit = async () => {
         <Field v-slot="{ id }" label="Monto cotizado (MXN)"><Input :id="id" v-model="form.quotedAmount" type="number" inputmode="decimal" step="0.01" min="0" /></Field>
       </template>
     </form>
-    <template #footer>
-      <Button variant="outline" @click="open = false">Cancelar</Button>
+    <template #footer="{ close }">
+      <Button variant="outline" @click="close">Cancelar</Button>
       <LoadingButton type="submit" form="prospect-form" :loading="sending" loading-text="Guardando…">Crear prospecto</LoadingButton>
     </template>
   </ResponsiveModal>

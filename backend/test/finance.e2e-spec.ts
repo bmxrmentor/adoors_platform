@@ -145,6 +145,21 @@ describe('Finanzas y costos (e2e)', () => {
       expect(other).toEqual(inMonth);
     });
 
+    it('el aviso de costos pendientes incluye las cerradas este mes sin costos aunque se vendieran fuera del periodo', async () => {
+      const id = await sold('Cerrada sin costos', 4321);
+      await q(`DELETE FROM order_costs WHERE "orderId" = $1`, [id]);
+      // vendida hace 3 meses, instalada hoy: no está en el periodo de hace 3 meses... pero sí es "trabajo terminado" de este mes
+      await q(`UPDATE orders SET status = 'INSTALLED', "approvedAt" = now() - interval '90 days', "completedAt" = now() WHERE id = $1`, [id]);
+      const old = (await director.get('/api/finance/director?from=2020-01-01&to=2020-01-31').expect(200)).body;
+      expect(old.summary.sold).toBe(0); // fuera del periodo elegido
+      expect(old.withoutCosts.map((r: any) => r.id)).toContain(id);
+      expect(old.withoutCostsTotal).toBe(old.withoutCosts.reduce((t: number, r: any) => Math.round((t + Number(r.amount ?? 0)) * 100) / 100, 0));
+      expect(old.withoutCostsTotal).toBeGreaterThanOrEqual(4321);
+      const now = (await director.get('/api/finance/director').expect(200)).body;
+      expect(now.withoutCosts.filter((r: any) => r.id === id)).toHaveLength(1); // sin repetir
+      await q(`DELETE FROM orders WHERE id = $1`, [id]);
+    });
+
     it('fechas mal formadas → 400', async () => {
       await director.get('/api/finance/director?from=ayer').expect(400);
       await director.get('/api/finance/director?from=2026-12-31&to=2026-12-01').expect(400);

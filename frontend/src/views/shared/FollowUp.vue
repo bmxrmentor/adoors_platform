@@ -170,14 +170,14 @@ const monthsText = (n: number) => `${n} ${n === 1 ? 'mes' : 'meses'}`;
     </li>
   </ul>
 
-  <ResponsiveModal v-model:open="contactOpen" title="Marcar como contactado" :description="contacting ? `${contacting.client.businessName} · ${contacting.folio}` : ''">
+  <ResponsiveModal v-model:open="contactOpen" title="Marcar como contactado" :description="contacting ? `${contacting.client.businessName} · ${contacting.folio}` : ''" guard>
     <form id="contact-form" class="flex flex-col gap-4" novalidate @submit.prevent="saveContact">
       <Field v-slot="{ id }" label="Nota (opcional)" hint="Por ejemplo: qué dijo o cuándo volver a llamar">
         <Textarea :id="id" v-model="note" rows="3" />
       </Field>
     </form>
-    <template #footer>
-      <Button variant="outline" @click="contactOpen = false">Cancelar</Button>
+    <template #footer="{ close }">
+      <Button variant="outline" @click="close">Cancelar</Button>
       <LoadingButton type="submit" form="contact-form" :loading="saving" loading-text="Guardando…">Marcar como contactado</LoadingButton>
     </template>
   </ResponsiveModal>

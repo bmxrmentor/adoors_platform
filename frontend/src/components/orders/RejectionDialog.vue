@@ -33,7 +33,7 @@ const submit = () => {
 </script>
 
 <template>
-  <ResponsiveModal v-model:open="open" :title="`Rechazar ${props.folio}`" description="Queda en el historial y sirve para recuperar la venta después.">
+  <ResponsiveModal v-model:open="open" :title="`Rechazar ${props.folio}`" description="Queda en el historial y sirve para recuperar la venta después." guard>
     <form id="reject-form" class="flex flex-col gap-4" novalidate @submit.prevent="submit">
       <p v-if="error" role="alert" class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">{{ error }}</p>
       <Field v-slot="{ id }" label="Motivo" required>
@@ -46,8 +46,8 @@ const submit = () => {
         <Textarea :id="id" v-model="note" rows="3" />
       </Field>
     </form>
-    <template #footer>
-      <Button variant="outline" @click="open = false">Cancelar</Button>
+    <template #footer="{ close }">
+      <Button variant="outline" @click="close">Cancelar</Button>
       <LoadingButton type="submit" form="reject-form" variant="destructive" :loading="busy" loading-text="Guardando…">Marcar como rechazada</LoadingButton>
     </template>
   </ResponsiveModal>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { Pencil, UserPlus } from '@lucide/vue';
+import { UserPlus } from '@lucide/vue';
 import usersApi, { type StaffUser } from '@/api/users';
 import { errorMessage } from '@/api/api';
 import type { Role } from '@/api/types';
@@ -9,7 +9,6 @@ import { useConfirm } from '@/composables/useConfirm';
 import { useNotify } from '@/composables/useNotify';
 import { useSessionStore } from '@/stores/session';
 import { ROLE_LABEL } from '@/router/nav';
-import { formatRelative } from '@/utils/format';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -17,9 +16,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import ErrorState from '@/components/ui/ErrorState.vue';
-import LoadingButton from '@/components/ui/LoadingButton.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
 import StaffFormModal from '@/components/staff/StaffFormModal.vue';
+import StaffActions from '@/components/staff/StaffActions.vue';
+import StaffStatus from '@/components/staff/StaffStatus.vue';
 
 const session = useSessionStore();
 const notify = useNotify();
@@ -114,37 +114,58 @@ const toggleDeleted = async (value: boolean) => {
     <template v-if="!showDeleted" #action><Button @click="openCreate">Nueva persona</Button></template>
   </EmptyState>
 
-  <ul v-else class="grid gap-3 md:grid-cols-2">
-    <li v-for="u in data" :key="u.id">
-      <Card class="gap-3 p-4">
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h2 class="t-h3 truncate">{{ u.fullName }}</h2>
-            <p class="t-body-sm truncate text-muted-foreground">{{ u.email }}</p>
-            <p v-if="u.phone" class="t-body-sm text-muted-foreground"><a :href="`tel:${u.phone}`" class="underline-offset-4 hover:underline">{{ u.phone }}</a></p>
+  <template v-else>
+    <!-- Escritorio (≥ 1024 px): tabla, como en el sistema anterior -->
+    <div class="hidden overflow-x-auto rounded-xl border bg-card md:block">
+      <table class="w-full text-left">
+        <caption class="sr-only">Personal</caption>
+        <thead class="bg-muted text-sm text-muted-foreground">
+          <tr>
+            <th scope="col" class="px-3 py-3 font-semibold">Nombre</th>
+            <th scope="col" class="hidden px-3 py-3 font-semibold lg:table-cell">Correo</th>
+            <th scope="col" class="px-3 py-3 font-semibold">Teléfono</th>
+            <th scope="col" class="px-3 py-3 font-semibold">Rol</th>
+            <th scope="col" class="px-3 py-3 font-semibold">Estado</th>
+            <th scope="col" class="px-3 py-3"><span class="sr-only">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y">
+          <tr v-for="u in data" :key="u.id" class="align-middle">
+            <td class="px-3 py-3">
+              <span class="font-medium">{{ u.fullName }}</span>
+              <!-- Sin espacio para la columna Correo (< 1440 px), va debajo del nombre -->
+              <span class="block break-all text-sm text-muted-foreground lg:hidden">{{ u.email }}</span>
+            </td>
+            <td class="hidden break-all px-3 py-3 text-muted-foreground lg:table-cell">{{ u.email }}</td>
+            <td class="whitespace-nowrap px-3 py-3"><a v-if="u.phone" :href="`tel:${u.phone}`" class="underline-offset-4 hover:underline">{{ u.phone }}</a><template v-else>—</template></td>
+            <td class="px-3 py-3"><Badge variant="secondary">{{ ROLE_LABEL[u.role] }}</Badge></td>
+            <td class="t-body-sm min-w-32 px-3 py-3 text-muted-foreground"><StaffStatus :user="u" /></td>
+            <td class="w-px whitespace-nowrap px-3 py-3">
+              <StaffActions v-if="canManage(u)" :user="u" compact @edit="openEdit(u)" @resend="resend(u)" @toggle="toggle(u)" @remove="remove(u)" @restore="restore(u)" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Celular y tableta: tarjetas -->
+    <ul class="grid gap-3 sm:grid-cols-2 md:hidden">
+      <li v-for="u in data" :key="u.id">
+        <Card class="gap-3 p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="t-h3 truncate">{{ u.fullName }}</h2>
+              <p class="t-body-sm truncate text-muted-foreground">{{ u.email }}</p>
+              <p v-if="u.phone" class="t-body-sm text-muted-foreground"><a :href="`tel:${u.phone}`" class="underline-offset-4 hover:underline">{{ u.phone }}</a></p>
+            </div>
+            <Badge variant="secondary" class="shrink-0">{{ ROLE_LABEL[u.role] }}</Badge>
           </div>
-          <Badge variant="secondary" class="shrink-0">{{ ROLE_LABEL[u.role] }}</Badge>
-        </div>
-        <p class="t-body-sm text-muted-foreground">
-          <template v-if="u.deletedAt">Eliminado</template>
-          <template v-else-if="u.status === 'DISABLED'">Cuenta desactivada</template>
-          <template v-else-if="u.invitePending">Invitación pendiente</template>
-          <template v-else>Último acceso: <time :datetime="u.lastLoginAt ?? undefined">{{ formatRelative(u.lastLoginAt) }}</time></template>
-        </p>
-        <div v-if="canManage(u)" class="flex flex-wrap gap-2">
-          <template v-if="u.deletedAt">
-            <LoadingButton variant="outline" writes @click="restore(u)">Restaurar</LoadingButton>
-          </template>
-          <template v-else>
-            <Button variant="outline" @click="openEdit(u)"><Pencil aria-hidden="true" /> Editar</Button>
-            <LoadingButton v-if="u.invitePending" variant="outline" writes @click="resend(u)">Reenviar invitación</LoadingButton>
-            <LoadingButton :variant="u.status === 'ACTIVE' ? 'ghost' : 'outline'" writes @click="toggle(u)">{{ u.status === 'ACTIVE' ? 'Desactivar' : 'Reactivar' }}</LoadingButton>
-            <LoadingButton variant="ghost" class="text-destructive" writes @click="remove(u)">Eliminar</LoadingButton>
-          </template>
-        </div>
-      </Card>
-    </li>
-  </ul>
+          <p class="t-body-sm text-muted-foreground"><StaffStatus :user="u" /></p>
+          <StaffActions v-if="canManage(u)" :user="u" @edit="openEdit(u)" @resend="resend(u)" @toggle="toggle(u)" @remove="remove(u)" @restore="restore(u)" />
+        </Card>
+      </li>
+    </ul>
+  </template>
 
   <StaffFormModal v-model:open="formOpen" :user="editingUser" :roles="manageable" :self-id="session.user?.id" @saved="reload" />
 </template>

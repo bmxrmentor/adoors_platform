@@ -43,7 +43,7 @@ Lo que la plataforma anterior calculaba en el navegador (con todas las órdenes 
 Lo mismo para quien vende, sea su rol principal o no: todas las cifras son **solo de sus órdenes** (`seller = yo`). Para ADMIN/DIRECTOR/SUPERADMIN es una vista aparte del pipeline global (en el menú, grupo "Trabajo personal").
 
 - **Métricas del mes:** *Venta acumulada* (órdenes propias `APPROVED`→`PAID`), *Meta mensual*, *Progreso de meta* (barra + "Te faltan $X" / "¡Meta alcanzada!"), *Comisiones pendientes*.
-- **Monto cotizado propio** y **órdenes cerradas propias** del mes.
+- **Monto cotizado propio** y **órdenes cerradas propias** del mes. El cotizado cuenta por la **fecha en que se mandó la cotización** (`quoteSentAt`; si la orden se saltó ese paso, `approvedAt`), nunca por la de alta (igual que el sistema anterior desde el 2026-11-27, `dashboard-personal.ts`; corregido el 2026-12-03).
 - **Pipeline Personal**: el Kanban propio (ver `clientes-y-ordenes.md`).
 
 ### Panel de Vendedores (Dirección)

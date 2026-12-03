@@ -24,9 +24,9 @@ export const installMode = (e: InstallEnv): InstallMode => {
   return 'none';
 };
 
-/** iPhone, iPad y los iPad que se presentan como Mac (con pantalla táctil). */
+/** iPhone, iPad y los iPad que se presentan como Mac (con pantalla táctil). Un navegador que dice Android nunca lo es. */
 export const isIos = (ua: string, platform: string, touchPoints: number): boolean =>
-  /iphone|ipad|ipod/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1);
+  !/android/i.test(ua) && (/iphone|ipad|ipod/i.test(ua) || (platform === 'MacIntel' && touchPoints > 1));
 
 interface DeferredPrompt extends Event {
   prompt: () => Promise<void>;

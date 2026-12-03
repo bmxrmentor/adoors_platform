@@ -105,7 +105,7 @@ const save = async () => {
 </script>
 
 <template>
-  <ResponsiveModal v-model:open="open" title="Levantamiento técnico" :description="`${folio}${existing?.editedByAdmin ? ' · Editado por Administración' : ''}`" wide>
+  <ResponsiveModal v-model:open="open" title="Levantamiento técnico" :description="`${folio}${existing?.editedByAdmin ? ' · Editado por Administración' : ''}`" wide :guard="!readonly">
     <div v-if="loading" class="flex flex-col gap-3" aria-hidden="true"><Skeleton class="h-10 w-full" /><Skeleton class="h-24 w-full" /><Skeleton class="h-24 w-full" /></div>
     <ErrorState v-else-if="loadError" :message="loadError" @retry="load" />
 
@@ -157,8 +157,8 @@ const save = async () => {
       <PhotoUploader ref="uploader" v-model="photos" purpose="SURVEY_PHOTO" :owner-id="orderId" label="Fotos del lugar" empty-text="Aún no hay fotos del lugar." :draft-key="`survey-${orderId}`" :disabled="readonly" />
     </form>
 
-    <template #footer>
-      <Button variant="outline" @click="open = false">{{ readonly ? 'Cerrar' : 'Cancelar' }}</Button>
+    <template #footer="{ close }">
+      <Button variant="outline" @click="close">{{ readonly ? 'Cerrar' : 'Cancelar' }}</Button>
       <LoadingButton v-if="!readonly && !loading && !loadError" type="submit" form="survey-form" :loading="saving" loading-text="Guardando…">Guardar levantamiento</LoadingButton>
     </template>
   </ResponsiveModal>

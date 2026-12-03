@@ -121,14 +121,14 @@ const view = async (key: string) => {
     </ul>
   </ResponsiveModal>
 
-  <ResponsiveModal v-model:open="rejectOpen" title="Rechazar abono" :description="rejecting ? `${rejecting.folio} · ${formatMXN(rejecting.amount)}` : ''">
+  <ResponsiveModal v-model:open="rejectOpen" title="Rechazar abono" :description="rejecting ? `${rejecting.folio} · ${formatMXN(rejecting.amount)}` : ''" guard>
     <form id="reject-form" novalidate @submit.prevent="reject">
       <Field v-slot="{ id, describedBy, invalid }" label="Motivo" :error="reasonError" required hint="Lo ve quien reportó el abono.">
         <Textarea :id="id" v-model="reason" rows="3" :aria-describedby="describedBy" :aria-invalid="invalid" />
       </Field>
     </form>
-    <template #footer>
-      <Button variant="outline" @click="rejectOpen = false">Cancelar</Button>
+    <template #footer="{ close }">
+      <Button variant="outline" @click="close">Cancelar</Button>
       <LoadingButton type="submit" form="reject-form" variant="destructive" :loading="busyId === rejecting?.id" loading-text="Rechazando…">Rechazar abono</LoadingButton>
     </template>
   </ResponsiveModal>

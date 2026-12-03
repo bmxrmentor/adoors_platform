@@ -2,6 +2,7 @@ import { ROLES } from '../../constants/roles';
 import { OrderEntity } from '../entities/order.entity';
 import { fromCents, toCents } from '../../utils/money';
 import { stalledDays } from '../utils/stalled-orders';
+import { followUpDays, needsPaymentConfirmation } from '../utils/card-alerts';
 
 export interface ViewExtras {
   costsRecorded: boolean;
@@ -62,6 +63,8 @@ export const toOrderView = (o: OrderEntity, role: ROLES | string, extras: ViewEx
     completedAt: o.completedAt ?? null,
     paidAt: o.paidAt ?? null,
     stalledDays: stalledDays(o, now),
+    // "Requiere seguimiento": cotización enviada hace 3 días o más (lo ve también el vendedor en lo suyo)
+    followUpDays: followUpDays(o, now),
   };
   if (role === ROLES.SELLER) return shared;
   return {
@@ -71,5 +74,7 @@ export const toOrderView = (o: OrderEntity, role: ROLES | string, extras: ViewEx
     installerNotes: o.installerNotes ?? null,
     quotePdfKey: o.quotePdfKey ?? null,
     costsRecorded: extras.costsRecorded,
+    // "Confirmar Pago": instalada o por cobrar con saldo (solo Administración y Dirección)
+    needsPaymentConfirmation: needsPaymentConfirmation(o),
   };
 };

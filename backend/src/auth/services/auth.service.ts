@@ -1,4 +1,4 @@
-import { HttpException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, HttpException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -14,7 +14,7 @@ import { CLEAN_LOCK, isLocked, lockMessage, registerFailure } from '../../utils/
 import { signToken } from '../../utils/userToken';
 import { MAILER, Mailer } from '../../mail/mailer';
 import { resetPasswordEmail } from '../../mail/templates';
-import { ForgotPasswordDto, LoginDto, ResetPasswordDto } from '../dto/auth.dto';
+import { ChangePasswordDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from '../dto/auth.dto';
 
 // HttpStatus de Nest no trae 423
 const HTTP_LOCKED = 423;
@@ -84,6 +84,26 @@ export class AuthService {
       await repo.update(userId, { passwordHash, ...CLEAN_LOCK });
       await repo.increment({ id: userId }, 'sessionVersion', 1);
     });
+  }
+
+  /**
+   * Cambiar mi contraseña con la sesión abierta. Exige la actual; responde 400 (no 401) si no coincide, para que el
+   * front no lo confunda con una sesión vencida. Cierra las demás sesiones (`sessionVersion`), quita el bloqueo y
+   * devuelve una sesión nueva para este dispositivo, que sigue dentro.
+   */
+  async changePassword(userId: string, dto: ChangePasswordDto): Promise<IssuedSession> {
+    const repo = this.dataSource.getRepository(UserEntity);
+    const user = await repo.createQueryBuilder('u').addSelect('u.passwordHash').where('u.id = :id', { id: userId }).getOne();
+    if (!user || !user.passwordHash || user.status !== USER_STATUS.ACTIVE) throw new UnauthorizedException('Invalid user');
+    if (!(await bcrypt.compare(dto.currentPassword, user.passwordHash))) throw new BadRequestException('La contraseña actual no es correcta');
+    if (await bcrypt.compare(dto.newPassword, user.passwordHash)) throw new BadRequestException('La contraseña nueva debe ser distinta de la actual');
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_COST);
+    await this.dataSource.transaction(async (m) => {
+      await m.getRepository(UserEntity).update(userId, { passwordHash, ...CLEAN_LOCK });
+      await m.getRepository(UserEntity).increment({ id: userId }, 'sessionVersion', 1);
+    });
+    return this.issue(await repo.findOneByOrFail({ id: userId }));
   }
 
   async me(userId: string) {

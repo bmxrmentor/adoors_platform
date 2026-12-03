@@ -35,3 +35,16 @@ export class ResetPasswordDto {
   @Matches(PASSWORD_REGEX, { message: PASSWORD_MESSAGE })
   password: string;
 }
+
+/** Cambio de contraseña con sesión: pide la actual (por si alguien deja la sesión abierta en otro equipo). */
+export class ChangePasswordDto {
+  @ApiProperty()
+  @IsString()
+  @Length(1, 72)
+  currentPassword: string;
+
+  @ApiProperty()
+  @IsString()
+  @Matches(PASSWORD_REGEX, { message: PASSWORD_MESSAGE })
+  newPassword: string;
+}

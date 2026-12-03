@@ -4,7 +4,7 @@ import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { Throttle } from '@nestjs/throttler';
 import { Request, Response } from 'express';
 import { AuthService, IssuedSession } from '../services/auth.service';
-import { ForgotPasswordDto, LoginDto, ResetPasswordDto } from '../dto/auth.dto';
+import { ChangePasswordDto, ForgotPasswordDto, LoginDto, ResetPasswordDto } from '../dto/auth.dto';
 import { PublicAccess } from '../decorators/public.decorator';
 import { AuthGuard } from '../guards/auth.guard';
 import { RolesGuard } from '../guards/roles.guard';
@@ -63,6 +63,16 @@ export class AuthController {
     const renewed = this.authService.maybeRenew(user, req.tokenExp);
     if (renewed) this.setCookie(res, renewed);
     return body;
+  }
+
+  @Post('change-password')
+  @HttpCode(204)
+  @Throttle(AUTH_THROTTLE)
+  @ApiCookieAuth(SESSION_COOKIE)
+  @ApiOperation({ summary: 'Cambia mi contraseña: pide la actual, cierra mis otras sesiones y mantiene esta' })
+  @ApiResponse({ status: 400, description: 'La actual no coincide, la nueva es débil o es igual a la actual' })
+  async changePassword(@Req() req: Request, @Res({ passthrough: true }) res: Response, @Body() dto: ChangePasswordDto) {
+    this.setCookie(res, await this.authService.changePassword(req.idUser, dto));
   }
 
   @Post('logout')

@@ -121,7 +121,7 @@ const newOrder = (c: ClientRow) => {
     </li>
   </ul>
 
-  <ResponsiveModal v-model:open="open" :title="editing ? 'Editar cliente' : 'Nuevo cliente'" description="Los datos de contacto y ubicación del cliente.">
+  <ResponsiveModal v-model:open="open" :title="editing ? 'Editar cliente' : 'Nuevo cliente'" description="Los datos de contacto y ubicación del cliente." guard>
     <form id="client-form" class="flex flex-col gap-4" novalidate @submit.prevent="save">
       <p v-if="formError" role="alert" class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">{{ formError }}</p>
       <Field v-slot="{ id }" label="Nombre o razón social" required><Input :id="id" v-model="form.businessName" autocomplete="off" /></Field>
@@ -135,8 +135,8 @@ const newOrder = (c: ClientRow) => {
         </NativeSelect>
       </Field>
     </form>
-    <template #footer>
-      <Button variant="outline" @click="open = false">Cancelar</Button>
+    <template #footer="{ close }">
+      <Button variant="outline" @click="close">Cancelar</Button>
       <LoadingButton type="submit" form="client-form" :loading="sending" loading-text="Guardando…">Guardar</LoadingButton>
     </template>
   </ResponsiveModal>

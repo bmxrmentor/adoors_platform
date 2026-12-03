@@ -1,120 +1,126 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { AlertTriangle } from '@lucide/vue';
 import financeApi, { type ProfitSummary } from '@/api/finance';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import EmptyState from '@/components/ui/EmptyState.vue';
+import DateRangePicker from '@/components/ui/DateRangePicker.vue';
 import ErrorState from '@/components/ui/ErrorState.vue';
-import Field from '@/components/ui/Field.vue';
 import PageHeader from '@/components/ui/PageHeader.vue';
+import ResponsiveModal from '@/components/ui/ResponsiveModal.vue';
 import StatTile from '@/components/ui/StatTile.vue';
-import ProfitChart from '@/components/finance/ProfitChart.vue';
+import StatusBadge from '@/components/ui/StatusBadge.vue';
+import SoldCostChart from '@/components/finance/SoldCostChart.vue';
 import OrderDetailModal from '@/components/orders/OrderDetailModal.vue';
 import { useAsync } from '@/composables/useAsync';
-import { useNotify } from '@/composables/useNotify';
-import { formatDate, formatMXN } from '@/utils/format';
+import { formatMXN } from '@/utils/format';
 
 /**
- * Dashboard financiero global (Dirección y Superadmin). Utilidad, margen y gráfica los calcula el servidor;
- * la utilidad solo cuenta ventas con costos y las demás se listan aparte para capturarlas.
- * "Utilidad neta del mes" no depende del selector de periodo.
+ * Dashboard Financiero Global (Dirección y Superadmin), igual al del sistema anterior (`specs/dashboard-financiero.md`):
+ * 3 tarjetas, aviso de costos pendientes, "Vendido y costos por día" y selector de periodo con calendario. Todas las
+ * cifras las calcula el servidor. "Utilidad de Trabajos Terminados" es del mes en curso y no depende del periodo.
  */
-const notify = useNotify();
-const from = ref('');
-const to = ref('');
-const applied = ref<{ from?: string; to?: string }>({});
-const { data, loading, error, reload } = useAsync(() => financeApi.director(applied.value).then((r) => r.data));
+const range = ref({ from: '', to: '' });
+const { data, loading, error, reload } = useAsync(() =>
+  financeApi.director(range.value.from ? { from: range.value.from, to: range.value.to } : {}).then((r) => r.data),
+);
 
-const apply = async () => {
-  if (from.value && to.value && from.value > to.value) return notify.error('La fecha inicial no puede ser posterior a la final');
-  applied.value = { from: from.value || undefined, to: to.value || undefined };
-  await reload();
-};
-const clear = async () => {
-  from.value = to.value = '';
-  await apply();
+// El selector arranca con el periodo que devolvió el servidor (por omisión, el mes en curso en México)
+const shown = computed({
+  get: () => (range.value.from ? range.value : data.value ? { from: data.value.period.from.slice(0, 10), to: dayOf(data.value.period.to) } : { from: '', to: '' }),
+  set: (v) => {
+    range.value = v;
+    reload();
+  },
+});
+/** Fin del periodo (23:59:59 en México, guardado en UTC) → su día en México */
+function dayOf(iso: string) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(iso));
+}
+const resetMonth = () => {
+  range.value = { from: '', to: '' };
+  reload();
 };
 
-const hasSales = computed(() => !!data.value && (data.value.summary.sold > 0 || data.value.series.length > 0));
 const tone = (n: number) => (n < 0 ? 'alert' : 'positive');
-const pct = (n: number) => `${n.toFixed(1)}%`;
 const services = computed(() => (data.value ? ([['Venta de equipos', data.value.byService.sales], ['Mantenimientos', data.value.byService.maintenance]] as Array<[string, ProfitSummary]>) : []));
+const pending = computed(() => data.value?.withoutCosts ?? []);
 
+const pendingOpen = ref(false);
 const detailId = ref<string | null>(null);
 const detailOpen = ref(false);
 const openOrder = (id: string) => {
+  pendingOpen.value = false;
   detailId.value = id;
   detailOpen.value = true;
 };
 </script>
 
 <template>
-  <PageHeader title="Dashboard financiero" description="Utilidad global: lo vendido menos sus costos directos." />
+  <PageHeader title="Dashboard Financiero Global" description="Indicadores operativos y actividad reciente." />
 
-  <form class="mb-6 flex flex-wrap items-end gap-3" novalidate @submit.prevent="apply">
-    <Field v-slot="{ id }" label="Desde"><Input :id="id" v-model="from" type="date" class="w-44" /></Field>
-    <Field v-slot="{ id }" label="Hasta"><Input :id="id" v-model="to" type="date" class="w-44" /></Field>
-    <Button type="submit" variant="outline">Aplicar</Button>
-    <Button v-if="from || to" type="button" variant="ghost" @click="clear">Mes actual</Button>
-  </form>
+  <div class="mb-6 flex flex-wrap items-center gap-2">
+    <DateRangePicker v-model="shown" label="Periodo" />
+    <Button v-if="range.from" variant="ghost" @click="resetMonth">Mes actual</Button>
+  </div>
 
   <div v-if="loading" class="space-y-6" aria-hidden="true">
-    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Skeleton v-for="n in 4" :key="n" class="h-24 rounded-xl" /></div>
-    <Skeleton class="h-52 rounded-xl" />
+    <div class="grid gap-3 md:grid-cols-3"><Skeleton v-for="n in 3" :key="n" class="h-32 rounded-xl" /></div>
+    <Skeleton class="h-72 rounded-xl" />
   </div>
   <ErrorState v-else-if="error" :message="error" @retry="reload" />
 
-  <div v-else-if="data" class="flex flex-col gap-8">
-    <section aria-labelledby="net">
-      <h2 id="net" class="t-label mb-3 uppercase tracking-wide text-muted-foreground">Utilidad neta del mes (órdenes cerradas)</h2>
-      <div class="grid gap-3 sm:grid-cols-3">
-        <StatTile label="Utilidad neta" :value="formatMXN(data.netProfitMonth.profit)" :tone="tone(data.netProfitMonth.profit)" :hint="`Margen ${pct(data.netProfitMonth.margin)}`" />
-        <StatTile label="Vendido (cerradas)" :value="formatMXN(data.netProfitMonth.sold)" />
-        <StatTile label="Costos" :value="formatMXN(data.netProfitMonth.cost)" />
-      </div>
+  <div v-else-if="data" class="flex flex-col gap-6">
+    <section aria-label="Resumen" class="grid gap-3 md:grid-cols-3">
+      <StatTile
+        label="Utilidad de Trabajos Terminados"
+        :value="formatMXN(data.netProfitMonth.profit)"
+        :tone="tone(data.netProfitMonth.profit)"
+        hint="Terminados o cobrados este mes, aunque se hayan vendido antes"
+        emphasis
+      />
+      <StatTile label="Total Vendido" :value="formatMXN(data.summary.sold)" hint="Órdenes aprobadas a cobradas · periodo" />
+      <StatTile label="Costos Directos" :value="formatMXN(data.summary.cost)" hint="Materiales + mano de obra + comisión" />
     </section>
 
-    <section :aria-label="`Periodo ${formatDate(data.period.from)} a ${formatDate(data.period.to)}`">
-      <h2 class="t-label mb-3 uppercase tracking-wide text-muted-foreground">Periodo: {{ formatDate(data.period.from) }} – {{ formatDate(data.period.to) }}</h2>
-      <EmptyState v-if="!hasSales" title="Sin ventas en este periodo" description="Prueba con otro rango de fechas." />
-      <template v-else>
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatTile label="Vendido" :value="formatMXN(data.summary.sold)" />
-          <StatTile label="Costos (ventas con costos)" :value="formatMXN(data.summary.cost)" />
-          <StatTile label="Utilidad" :value="formatMXN(data.summary.profit)" :tone="tone(data.summary.profit)" />
-          <StatTile label="Margen" :value="pct(data.summary.margin)" :tone="tone(data.summary.profit)" :hint="`Sobre ${formatMXN(data.summary.price)} con costos`" />
-        </div>
+    <p v-if="pending.length" role="status" class="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium text-service-maintenance">
+      <AlertTriangle class="size-4 shrink-0" aria-hidden="true" />
+      <span>
+        Costos pendientes: {{ pending.length }} {{ pending.length === 1 ? 'venta' : 'ventas' }} sin costos capturados ({{ formatMXN(data.withoutCostsTotal) }}).
+        No se suman hasta capturarlos.
+      </span>
+      <button type="button" class="font-bold underline underline-offset-2 [@media(hover:hover)]:hover:opacity-80" @click="pendingOpen = true">Ver órdenes</button>
+    </p>
 
-        <div class="mt-3 grid gap-3 md:grid-cols-2">
-          <StatTile v-for="[name, s] in services" :key="name" :label="name" :value="formatMXN(s.profit)" :tone="tone(s.profit)" :hint="`Vendido ${formatMXN(s.sold)} · margen ${pct(s.margin)}`" />
-        </div>
+    <Card class="p-4 sm:p-5">
+      <h2 class="t-h3 mb-3">Vendido y costos por día</h2>
+      <p v-if="!data.series.length" class="py-12 text-center text-muted-foreground">Sin ventas en el periodo seleccionado.</p>
+      <SoldCostChart v-else :series="data.series" />
+    </Card>
 
-        <Card v-if="data.series.length" class="mt-4 p-4">
-          <h3 class="t-h3 mb-2">Utilidad por día de venta</h3>
-          <ProfitChart :series="data.series" />
-        </Card>
-      </template>
-    </section>
-
-    <section v-if="data.withoutCosts.length" aria-labelledby="nocost">
-      <div class="mb-3 flex flex-wrap items-center gap-2">
-        <h2 id="nocost" class="t-label uppercase tracking-wide text-muted-foreground">Ventas sin costos</h2>
-        <Badge variant="destructive">{{ data.summary.withoutCosts }} · {{ formatMXN(data.summary.soldWithoutCosts) }}</Badge>
+    <section aria-labelledby="by-service">
+      <h2 id="by-service" class="t-label mb-3 uppercase tracking-wide text-muted-foreground">Por tipo de servicio · periodo</h2>
+      <div class="grid gap-3 md:grid-cols-2">
+        <StatTile v-for="[name, s] in services" :key="name" :label="name" :value="formatMXN(s.profit)" :tone="tone(s.profit)" :hint="`Vendido ${formatMXN(s.sold)} · margen ${s.margin.toFixed(1)}%`" />
       </div>
-      <p class="t-body-sm mb-3 text-muted-foreground">No suman a la utilidad hasta que se capturen sus costos. Ábrelas para capturarlos.</p>
-      <ul class="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-        <li v-for="r in data.withoutCosts" :key="r.id">
-          <button type="button" class="flex w-full items-center justify-between gap-3 rounded-lg border bg-card p-3 text-left [@media(hover:hover)]:hover:border-primary/40" @click="openOrder(r.id)">
-            <span class="min-w-0"><span class="t-label block text-muted-foreground">{{ r.folio }}</span><span class="block truncate font-medium">{{ r.clientName }}</span><span class="t-body-sm text-muted-foreground">{{ r.sellerName ?? 'Sin vendedor' }}</span></span>
-            <span class="font-numero shrink-0 font-semibold">{{ formatMXN(r.amount) }}</span>
-          </button>
-        </li>
-      </ul>
     </section>
   </div>
+
+  <ResponsiveModal v-model:open="pendingOpen" title="Ventas sin costos capturados" description="Abre cada orden y llena su estructura de costos para que cuente en la utilidad." wide>
+    <ul class="flex flex-col divide-y">
+      <li v-for="r in pending" :key="r.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+        <div class="min-w-0 flex-1">
+          <p class="t-label text-muted-foreground">{{ r.folio }}</p>
+          <p class="truncate font-medium">{{ r.clientName }}</p>
+          <p class="t-body-sm text-muted-foreground">{{ r.sellerName ?? 'Sin vendedor' }}</p>
+        </div>
+        <StatusBadge :stage="r.status" />
+        <p class="font-numero w-28 shrink-0 text-right text-lg font-semibold tabular-nums">{{ r.amount === null ? '—' : formatMXN(r.amount) }}</p>
+        <Button size="sm" @click="openOrder(r.id)">Capturar costos</Button>
+      </li>
+    </ul>
+  </ResponsiveModal>
 
   <OrderDetailModal v-model:open="detailOpen" :order-id="detailId" @changed="reload" />
 </template>

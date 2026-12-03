@@ -7,7 +7,7 @@ import { inPeriod, resolvePeriod } from '../dashboards/utils/zone';
 import { OrderEntity } from '../orders/entities/order.entity';
 import { OrderCostEntity } from '../orders/entities/order_cost.entity';
 import { calculateProfit, closedInMonth, orderProfit, ProfitOrder, profitSeries, saleDate, salesWithoutCosts } from '../orders/utils/profit';
-import { roundMoney } from '../utils/money';
+import { roundMoney, sumMoney } from '../utils/money';
 import { UpsertCostsDto } from './dto/finance.dto';
 
 type Actor = { id: string };
@@ -100,14 +100,19 @@ export class FinanceService {
     const inSelected = rows.filter((r) => inPeriod(saleDate(r), period));
     const group = (kind: 'SALES' | 'MAINTENANCE') =>
       calculateProfit(inSelected.filter((r) => (r.order.serviceType === SERVICE_TYPE.MAINTENANCE) === (kind === 'MAINTENANCE')));
-    const without = salesWithoutCosts(inSelected).sort((a, b) => saleDate(b).getTime() - saleDate(a).getTime());
+    // Las cerradas del mes cuentan en "Utilidad de trabajos terminados": si les faltan costos también se avisan, aunque
+    // se hayan vendido fuera del periodo elegido (igual que Lovable: ventasSinCostos([...periodo, ...cerradas])).
+    const closed = closedInMonth(rows, now);
+    const without = salesWithoutCosts([...inSelected, ...closed]).sort((a, b) => saleDate(b).getTime() - saleDate(a).getTime());
 
     return {
       period: { from: period.from.toISOString(), to: period.to.toISOString() },
       summary: calculateProfit(inSelected),
       byService: { sales: group('SALES'), maintenance: group('MAINTENANCE') },
-      netProfitMonth: calculateProfit(closedInMonth(rows, now)),
+      netProfitMonth: calculateProfit(closed),
       series: profitSeries(inSelected).map(({ day, sold, price, cost, profit }) => ({ day, sold, price, cost, profit })),
+      // Total del aviso "Costos pendientes": lo suma el servidor (el front nunca suma montos)
+      withoutCostsTotal: sumMoney(without.map((r) => r.quotedAmount)),
       withoutCosts: without.map((r) => ({
         id: r.id, folio: r.order.folio, status: r.status, clientName: r.order.client.businessName,
         sellerName: r.order.seller?.fullName ?? null, amount: r.quotedAmount, soldAt: saleDate(r),

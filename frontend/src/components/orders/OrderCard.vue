@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { MapPin } from '@lucide/vue';
+import { AlertTriangle, MapPin } from '@lucide/vue';
 import type { Order } from '@/api/orders';
 import { Badge } from '@/components/ui/badge';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
@@ -47,6 +47,8 @@ const onDragStart = (e: DragEvent) => {
         <Badge v-if="order.isMerik" class="bg-merik text-primary-foreground">MERIK</Badge>
         <Badge v-if="order.isWarranty" variant="secondary">Garantía</Badge>
         <Badge v-if="order.stalledDays" variant="destructive">Detenida {{ order.stalledDays }} d</Badge>
+        <Badge v-if="order.followUpDays" variant="destructive"><AlertTriangle aria-hidden="true" /> Requiere seguimiento · hace {{ order.followUpDays }} días</Badge>
+        <Badge v-if="order.needsPaymentConfirmation" variant="outline" class="border-arena bg-arena/20 text-arena-ink"><AlertTriangle aria-hidden="true" /> Confirmar pago</Badge>
       </div>
 
       <p v-if="hasAmount" class="font-numero mt-2 text-xl font-semibold tabular-nums">{{ formatMXN(order.quotedAmount) }}</p>

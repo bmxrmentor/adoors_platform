@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { LogOut } from '@lucide/vue';
+import { KeyRound, LogOut } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import AppLogo from '@/components/ui/AppLogo.vue';
+import ChangePasswordModal from '@/components/account/ChangePasswordModal.vue';
 import { useNavCountsStore } from '@/stores/navCounts';
 import { useSessionStore } from '@/stores/session';
 import type { NavBadge } from '@/router/nav';
@@ -13,6 +15,7 @@ import { initials } from '@/utils/format';
 defineEmits<{ navigate: []; logout: [] }>();
 const session = useSessionStore();
 const counts = useNavCountsStore();
+const passwordOpen = ref(false);
 
 /** Cantidad del globo de una opción (0 u oculto si no hay pendientes) */
 const badgeOf = (kind?: NavBadge): number => (kind ? (counts[kind] ?? 0) : 0);
@@ -55,7 +58,9 @@ const badgeText = (n: number) => (n > 99 ? '99+' : String(n));
         <p class="truncate font-semibold">{{ session.user?.fullName }}</p>
         <p class="t-body-sm text-on-navy/70">{{ session.role ? ROLE_LABEL[session.role] : '' }}</p>
       </div>
+      <Button variant="ghost" size="icon" aria-label="Cambiar contraseña" title="Cambiar contraseña" class="text-on-navy" @click="passwordOpen = true"><KeyRound class="size-5" aria-hidden="true" /></Button>
       <Button variant="ghost" size="icon" aria-label="Cerrar sesión" class="text-on-navy" @click="$emit('logout')"><LogOut class="size-5" aria-hidden="true" /></Button>
     </div>
+    <ChangePasswordModal v-model:open="passwordOpen" />
   </div>
 </template>

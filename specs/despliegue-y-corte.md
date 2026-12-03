@@ -217,6 +217,8 @@ Lista corta para hoy, con los comandos exactos. Se corre desde `backend/` y usa 
 - [ ] "Olvidé mi contraseña" llega por correo.
 - [ ] Una foto nueva sube desde el dominio (CORS).
 - [ ] Instalar la app en un celular (ver `frontend-y-sistema-de-diseno.md`, PWA).
+- [ ] **Seguimiento 6 Meses → definir corte inicial** (fecha del corte menos 6 meses), para que no salga toda la historia de Lovable como pendiente.
+- [ ] Subir la guía de uso (`docs/guia-de-uso-adoors.pdf`) en Documentos → Guías, y crear el vendedor de prueba.
 
 ### Reversa
 Antes de mover el DNS no hay nada que revertir: Lovable sigue intacto y la base nueva se puede vaciar de nuevo. Con el respaldo `adoors-antes-del-corte-<fecha>.dump` se restaura el estado previo: `pg_restore -d <base> --clean --no-owner <archivo>`. Después del DNS, si algo grave aparece, se devuelve el registro `A` a `185.158.133.1` (por eso el TTL de 300 s). **No apagar ni borrar Lovable hoy.**

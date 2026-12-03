@@ -29,6 +29,8 @@ describe('isIos', () => {
     expect(isIos('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 5)).toBe(true); // iPadOS "de escritorio"
     expect(isIos('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 0)).toBe(false);
     expect(isIos('Mozilla/5.0 (Linux; Android 14; Pixel 8)', 'Linux armv81', 5)).toBe(false);
+    // Android emulado sobre una Mac (plataforma MacIntel + táctil): sigue siendo Android
+    expect(isIos('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131 Mobile', 'MacIntel', 5)).toBe(false);
   });
 });
 

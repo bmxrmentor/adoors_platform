@@ -55,6 +55,10 @@ export interface Order {
   completedAt?: string | null;
   paidAt?: string | null;
   stalledDays?: number | null;
+  /** Cotización enviada hace 3+ días: "Requiere seguimiento" (lo calcula el servidor) */
+  followUpDays?: number | null;
+  /** Instalada o por cobrar con saldo: "Confirmar Pago" (solo Administración y Dirección) */
+  needsPaymentConfirmation?: boolean;
   prospectOrigin?: ProspectOrigin;
   assignmentNotes?: string | null;
   quotePdfKey?: string | null;

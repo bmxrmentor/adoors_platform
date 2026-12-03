@@ -199,6 +199,40 @@ describe('Auth y personal (e2e)', () => {
     });
   });
 
+  describe('cambiar mi contraseña', () => {
+    const login = (email: string, password: string) => request(server()).post('/api/auth/login').set(CSRF).send({ email, password });
+    const change = (a: ReturnType<typeof request.agent>, body: object) => a.post('/api/auth/change-password').set(CSRF).send(body);
+
+    it('con la actual correcta: cambia, esta sesión sigue y las otras se cierran', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const phone = await createStaff(app, root, 'cambia@adoors.test', 'SELLER', 'clave-vieja-1');
+      const laptop = await loginAs(app, { email: 'cambia@adoors.test', password: 'clave-vieja-1' });
+      await change(phone, { currentPassword: 'clave-vieja-1', newPassword: 'clave-nueva-2' }).expect(204);
+      await phone.get('/api/auth/me').expect(200); // recibió una cookie nueva
+      await laptop.get('/api/auth/me').expect(401); // la otra sesión murió
+      await login('cambia@adoors.test', 'clave-vieja-1').expect(401);
+      await login('cambia@adoors.test', 'clave-nueva-2').expect(201);
+    });
+
+    it('actual incorrecta, nueva débil o igual a la actual → 400 (no 401: no saca de la sesión)', async () => {
+      const root = await loginAs(app, SUPERADMIN);
+      const me = await createStaff(app, root, 'cambia2@adoors.test', 'INSTALLER', 'clave-vieja-1');
+      const wrong = await change(me, { currentPassword: 'no-es-esta-9', newPassword: 'clave-nueva-2' }).expect(400);
+      expect(wrong.body.message).toMatch(/actual no es correcta/);
+      await change(me, { currentPassword: 'clave-vieja-1', newPassword: 'corta1' }).expect(400);
+      const same = await change(me, { currentPassword: 'clave-vieja-1', newPassword: 'clave-vieja-1' }).expect(400);
+      expect(same.body.message).toMatch(/distinta/);
+      await me.get('/api/auth/me').expect(200); // sigue dentro
+      await login('cambia2@adoors.test', 'clave-vieja-1').expect(201); // no cambió
+    });
+
+    it('sin sesión → 401; sin X-Requested-With → 403', async () => {
+      await request(server()).post('/api/auth/change-password').set(CSRF).send({ currentPassword: 'x', newPassword: 'clave-nueva-2' }).expect(401);
+      const root = await loginAs(app, SUPERADMIN);
+      await root.post('/api/auth/change-password').send({ currentPassword: 'x', newPassword: 'clave-nueva-2' }).expect(403);
+    });
+  });
+
   describe('jerarquía de roles', () => {
     it('el director gestiona admins, vendedores y directores, pero nunca al superadmin', async () => {
       const root = await loginAs(app, SUPERADMIN);

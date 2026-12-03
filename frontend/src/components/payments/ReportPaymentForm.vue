@@ -66,7 +66,7 @@ const send = async () => {
 </script>
 
 <template>
-  <ResponsiveModal v-model:open="open" title="Reportar abono" :description="`${folio}${balance != null ? ` · Saldo pendiente ${formatMXN(balance)}` : ''}`">
+  <ResponsiveModal v-model:open="open" title="Reportar abono" :description="`${folio}${balance != null ? ` · Saldo pendiente ${formatMXN(balance)}` : ''}`" guard>
     <form id="payment-form" class="flex flex-col gap-4" novalidate @submit.prevent="send">
       <p v-if="error" role="alert" class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">{{ error }}</p>
       <Field v-slot="{ id, describedBy, invalid }" label="Monto recibido (MXN)" :error="amountError" required>
@@ -80,8 +80,8 @@ const send = async () => {
         <input :id="id" type="file" accept="image/*,application/pdf" class="block w-full text-base file:mr-3 file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-2 file:font-medium" @change="onFile" />
       </Field>
     </form>
-    <template #footer>
-      <Button variant="outline" @click="open = false">Cancelar</Button>
+    <template #footer="{ close }">
+      <Button variant="outline" @click="close">Cancelar</Button>
       <LoadingButton type="submit" form="payment-form" :loading="sending" loading-text="Enviando…">Reportar abono</LoadingButton>
     </template>
   </ResponsiveModal>

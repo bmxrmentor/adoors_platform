@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { createApp, h, nextTick } from 'vue';
+import { createPinia, setActivePinia } from 'pinia';
+import type { Order } from '@/api/orders';
+import OrderCard from './OrderCard.vue';
+import { useSessionStore } from '@/stores/session';
+
+const order = (over: Partial<Order> = {}): Order => ({
+  id: 'o1', folio: 'ORD-1', status: 'QUOTE_SENT', client: { id: 'c', businessName: 'Cliente', phone: null, email: null, address: null },
+  requiredService: 'Puerta', serviceType: 'EQUIPMENT_SALE', scheduledAt: null, arrivedAt: null, isWarranty: false, stageChangedAt: null,
+  createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z', seller: null, installer: null, quotedAmount: 5000, downPayment: 0,
+  balance: 5000, sellerCommission: null, commissionPaid: false, isMerik: false, notes: null, ...over,
+} as Order);
+
+const mount = async (o: Order) => {
+  const pinia = createPinia();
+  setActivePinia(pinia);
+  const session = useSessionStore();
+  session.user = { id: 'u', fullName: 'Jessica', email: 'j@x.test', role: 'ADMIN', phone: null };
+  session.status = 'authenticated';
+  const el = document.createElement('div');
+  createApp({ render: () => h(OrderCard, { order: o }) }).use(pinia).mount(el);
+  await nextTick();
+  return el.textContent ?? '';
+};
+
+describe('OrderCard: alertas de Lovable', () => {
+  it('"Requiere seguimiento · hace N días" solo cuando el servidor manda los días', async () => {
+    expect(await mount(order({ followUpDays: 4 }))).toContain('Requiere seguimiento · hace 4 días');
+    expect(await mount(order({ followUpDays: null }))).not.toContain('Requiere seguimiento');
+  });
+
+  it('"Confirmar pago" solo cuando el servidor lo marca', async () => {
+    expect(await mount(order({ status: 'INSTALLED', needsPaymentConfirmation: true }))).toContain('Confirmar pago');
+    expect(await mount(order({ status: 'INSTALLED', needsPaymentConfirmation: false }))).not.toContain('Confirmar pago');
+    expect(await mount(order({ status: 'INSTALLED' }))).not.toContain('Confirmar pago'); // el vendedor no recibe el campo
+  });
+});

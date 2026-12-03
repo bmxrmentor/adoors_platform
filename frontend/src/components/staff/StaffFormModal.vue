@@ -87,7 +87,7 @@ const submit = async () => {
     v-model:open="open"
     :title="editing ? 'Editar persona' : 'Nueva persona'"
     :description="editing ? 'El correo no se puede cambiar. Si pones una contraseña nueva, se cierra su sesión.' : 'Tú le pones su contraseña y se la dices, o le mandas una invitación por correo.'"
-  >
+   guard>
     <form id="staff-form" class="flex flex-col gap-4" novalidate @submit.prevent="submit">
       <p v-if="formError" role="alert" class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">{{ formError }}</p>
       <Field v-slot="{ id }" label="Nombre completo" required><Input :id="id" v-model="form.fullName" autocomplete="off" required /></Field>
@@ -121,8 +121,8 @@ const submit = async () => {
         </div>
       </Field>
     </form>
-    <template #footer>
-      <Button variant="outline" @click="open = false">Cancelar</Button>
+    <template #footer="{ close }">
+      <Button variant="outline" @click="close">Cancelar</Button>
       <LoadingButton type="submit" form="staff-form" :loading="saving" loading-text="Guardando…">
         {{ editing ? 'Guardar cambios' : form.invite ? 'Enviar invitación' : 'Crear cuenta' }}
       </LoadingButton>

@@ -245,6 +245,32 @@ describe('Clientes y órdenes (e2e)', () => {
     });
   });
 
+  describe('alertas de la tarjeta (paridad con Lovable)', () => {
+    const db = () => app.get(DataSource);
+    it('Requiere seguimiento: cotización enviada hace 3+ días; la ven Administración y el vendedor dueño', async () => {
+      const id = (await post(seller1, '/api/orders', { client: { businessName: 'Seguimiento' }, requiredService: 'Puerta' }).expect(201)).body.id;
+      await patch(admin, `/api/orders/${id}`, { quotedAmount: 5000 }).expect(200);
+      await stage(admin, id, { status: 'QUOTE_SENT' }).expect(201);
+      expect((await admin.get(`/api/orders/${id}`)).body.followUpDays).toBeNull(); // recién enviada
+      await db().query(`UPDATE orders SET "stageChangedAt" = now() - interval '4 days' WHERE id = $1`, [id]);
+      expect((await admin.get(`/api/orders/${id}`)).body.followUpDays).toBe(4);
+      expect((await seller1.get(`/api/orders/${id}`)).body.followUpDays).toBe(4);
+    });
+
+    it('Confirmar Pago: instalada con saldo; solo Administración y Dirección lo reciben', async () => {
+      const id = (await post(seller1, '/api/orders', { client: { businessName: 'Por cobrar' }, requiredService: 'Motor' }).expect(201)).body.id;
+      await db().query(`UPDATE orders SET status = 'INSTALLED', "quotedAmount" = 9300, "downPayment" = 4000, "installerId" = $2 WHERE id = $1`, [id, installerId]);
+      expect((await admin.get(`/api/orders/${id}`)).body.needsPaymentConfirmation).toBe(true);
+      expect((await director.get(`/api/orders/${id}`)).body.needsPaymentConfirmation).toBe(true);
+      expect((await seller1.get(`/api/orders/${id}`)).body).not.toHaveProperty('needsPaymentConfirmation');
+      const inst = (await installer.get(`/api/orders/${id}`).expect(200)).body;
+      expect(inst).not.toHaveProperty('needsPaymentConfirmation');
+      expect(inst).not.toHaveProperty('followUpDays');
+      await db().query(`UPDATE orders SET "downPayment" = 9300 WHERE id = $1`, [id]);
+      expect((await admin.get(`/api/orders/${id}`)).body.needsPaymentConfirmation).toBe(false);
+    });
+  });
+
   describe('historial y alertas', () => {
     it('Administración ve el historial con quién hizo cada cambio; el vendedor no (401)', async () => {
       const res = await admin.get(`/api/orders/${orderId}/history`).expect(200);

@@ -96,7 +96,7 @@ describe('métricas operativas', () => {
 });
 
 const so = (over: Partial<SellerOrder>): SellerOrder => ({
-  id: 's', status: ORDER_STATUS.APPROVED, createdAt: d('2026-11-10T16:00:00Z'), approvedAt: d('2026-11-12T16:00:00Z'), completedAt: null, paidAt: null,
+  id: 's', status: ORDER_STATUS.APPROVED, createdAt: d('2026-11-10T16:00:00Z'), approvedAt: d('2026-11-12T16:00:00Z'), quoteSentAt: null, completedAt: null, paidAt: null,
   quotedAmount: 10000, sellerCommission: null, commissionPaid: false, prospectOrigin: 'OWN', isWarranty: false, ...over,
 });
 const now = d('2026-11-29T18:00:00Z');
@@ -117,6 +117,22 @@ describe('meta y métricas del vendedor', () => {
     expect(m.sales).toBe(10000);
     expect(m.percent).toBe(20);
     expect(m.soldCount).toBe(1);
+  });
+
+  it('cotizado del mes: por la fecha de cotización (o la de aprobación si se saltó ese paso), no por la de alta', () => {
+    const m = sellerMonthMetrics(
+      [
+        so({ id: 'creada-oct-cotizada-nov', createdAt: d('2026-10-15T16:00:00Z'), approvedAt: null, quoteSentAt: d('2026-11-05T16:00:00Z'), quotedAmount: 1000 }),
+        so({ id: 'creada-nov-sin-cotizar', createdAt: d('2026-11-20T16:00:00Z'), approvedAt: null, quoteSentAt: null, quotedAmount: 7000 }),
+        so({ id: 'cotizada-oct-aprobada-nov', createdAt: d('2026-10-02T16:00:00Z'), quoteSentAt: d('2026-10-30T16:00:00Z'), approvedAt: d('2026-11-03T16:00:00Z'), quotedAmount: 2000 }),
+        so({ id: 'sin-cotizacion-aprobada-nov', quoteSentAt: null, approvedAt: d('2026-11-12T16:00:00Z'), quotedAmount: 300 }),
+        so({ id: 'cotizada-nov', approvedAt: null, quoteSentAt: d('2026-11-28T16:00:00Z'), quotedAmount: 450.5 }),
+      ],
+      50000,
+      now,
+    );
+    // 1000 + 300 (respaldo: aprobación) + 450.5; la de octubre cuenta en octubre aunque se aprobara en noviembre
+    expect(m.quotedAmount).toBe(1750.5);
   });
 
   it('comisiones pendientes: pagadas sin pagar la comisión; el monto pactado manda sobre el 4 %/3 %', () => {

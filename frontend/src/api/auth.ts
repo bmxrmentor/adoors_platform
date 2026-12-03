@@ -19,6 +19,10 @@ export default {
   logout() {
     return api.post<void>(`${resource}/logout`);
   },
+  /** Pide la actual; cierra mis otras sesiones y deja esta con una cookie nueva */
+  changePassword(currentPassword: string, newPassword: string) {
+    return api.post<void>(`${resource}/change-password`, { currentPassword, newPassword });
+  },
   logoutAll() {
     return api.post<void>(`${resource}/logout-all`);
   },

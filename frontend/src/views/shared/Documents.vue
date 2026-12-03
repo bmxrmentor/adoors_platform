@@ -144,7 +144,7 @@ const upload = async () => {
     </li>
   </ul>
 
-  <ResponsiveModal v-model:open="open" title="Subir documento" description="PDF de hasta 20 MB (catálogos, hasta 50 MB).">
+  <ResponsiveModal v-model:open="open" title="Subir documento" description="PDF de hasta 20 MB (catálogos, hasta 50 MB)." guard>
     <form id="doc-form" class="flex flex-col gap-4" novalidate @submit.prevent="upload">
       <p v-if="formError" role="alert" class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">{{ formError }}</p>
       <Field v-slot="{ id, describedBy, invalid }" label="Archivo PDF" :error="errors.file" required>
@@ -154,8 +154,8 @@ const upload = async () => {
       <Field v-slot="{ id }" label="Categoría"><NativeSelect :id="id" v-model="form.category"><option v-for="c in DOCUMENT_CATEGORIES" :key="c.value" :value="c.value">{{ c.label }}</option></NativeSelect></Field>
       <Field v-slot="{ id }" label="Descripción (opcional)"><Textarea :id="id" v-model="form.description" rows="2" /></Field>
     </form>
-    <template #footer>
-      <Button variant="outline" @click="open = false">Cancelar</Button>
+    <template #footer="{ close }">
+      <Button variant="outline" @click="close">Cancelar</Button>
       <LoadingButton type="submit" form="doc-form" :loading="sending" loading-text="Subiendo…">Subir</LoadingButton>
     </template>
   </ResponsiveModal>

@@ -8,6 +8,7 @@ export interface SellerOrder {
   status: ORDER_STATUS;
   createdAt: Date;
   approvedAt: Date | null;
+  quoteSentAt: Date | null;
   completedAt: Date | null;
   paidAt: Date | null;
   quotedAmount: number | null;
@@ -49,7 +50,9 @@ export const sellerMonthMetrics = (orders: SellerOrder[], goal: number, now = ne
     (o.status === ORDER_STATUS.PAID && month(o.paidAt)) ||
     ([ORDER_STATUS.INSTALLED, ORDER_STATUS.TO_COLLECT].includes(o.status) && month(o.completedAt)),
   );
-  const quotedThisMonth = orders.filter((o) => o.status !== ORDER_STATUS.CANCELLED && month(o.createdAt));
+  // Cotizado del mes: por la fecha en que SE MANDÓ la cotización (si la orden se saltó ese paso, la de aprobación),
+  // nunca por la de alta. Igual que el sistema anterior desde el 2026-11-27 (`dashboard-personal.ts`, `fechaDeCotizacion`).
+  const quotedThisMonth = orders.filter((o) => month(o.quoteSentAt ?? o.approvedAt));
   return {
     sales,
     ...goalProgress(sales, goal),

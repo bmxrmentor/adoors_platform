@@ -33,6 +33,8 @@ export interface DirectorFinance {
   byService: { sales: ProfitSummary; maintenance: ProfitSummary };
   netProfitMonth: ProfitSummary;
   series: Array<{ day: string; sold: number; price: number; cost: number; profit: number }>;
+  /** Total del aviso de costos pendientes (ventas del periodo + cerradas del mes, sin repetir) */
+  withoutCostsTotal: number;
   withoutCosts: Array<{ id: string; folio: string; status: StageKey; clientName: string; sellerName: string | null; amount: number | null; soldAt: string }>;
 }
 

@@ -36,7 +36,7 @@ const detail = useOrderDetail({
 </script>
 
 <template>
-  <ResponsiveModal v-if="isTablet" v-model:open="open" :title="detail.order ? `${detail.order.folio} · ${detail.order.client.businessName}` : 'Orden'" description="Detalle de la orden" wide>
+  <ResponsiveModal v-if="isTablet" v-model:open="open" :title="detail.order ? `${detail.order.folio} · ${detail.order.client.businessName}` : 'Orden'" description="Detalle de la orden" wide :guard="detail.editing">
     <OrderDetailBody :detail="detail" />
     <template #footer><OrderDetailActions :detail="detail" @close="open = false" /></template>
   </ResponsiveModal>

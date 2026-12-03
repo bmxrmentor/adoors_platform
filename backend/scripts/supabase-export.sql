@@ -20,5 +20,9 @@ select jsonb_build_object(
   'abonos_reportados',      (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.abonos_reportados t),
   'catalogos',              (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.catalogos t),
   'cotizaciones',           (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.cotizaciones t),
-  'historial_actividad',    (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.historial_actividad t)
+  'historial_actividad',    (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.historial_actividad t),
+  -- Solo se guardan (la migración no las usa): costos_orden está en desuso y contactos_prospecto es del Reporte Semanal
+  -- (sistema anterior, 2026-11-24). Así sus datos no se pierden al apagar Lovable.
+  'costos_orden',           (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.costos_orden t),
+  'contactos_prospecto',    (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.contactos_prospecto t)
 ) as export;
