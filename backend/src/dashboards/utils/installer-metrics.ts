@@ -14,6 +14,8 @@ export const TERMINATED: ORDER_STATUS[] = [ORDER_STATUS.INSTALLED, ORDER_STATUS.
  * Rendimiento de UN instalador. La fecha de término es la evidencia de cierre MÁS RECIENTE de la orden
  * (si no hay, `completedAt`). La duración es llegada → término; sin llegada o con un orden imposible es `null`
  * (no se promedia).
+ * Orden activa (como Lovable): en ruta, CON llegada registrada y SIN evidencia de cierre, o sea, donde el técnico
+ * está trabajando ahora. Una orden que se quedó "en ruta" sin llegada no cuenta: el técnico sale como libre.
  */
 export const installerMetrics = (orders: InstallerOrder[], finishedAtByOrder: Map<string, Date>, now = new Date()) => {
   const rows = orders
@@ -30,7 +32,7 @@ export const installerMetrics = (orders: InstallerOrder[], finishedAtByOrder: Ma
   return {
     finishedThisMonth: month.length,
     averageDurationMs: timed.length ? Math.round(timed.reduce((t, r) => t + r.durationMs!, 0) / timed.length) : null,
-    activeOrderId: orders.find((o) => o.status === ORDER_STATUS.ON_ROUTE)?.id ?? null,
+    activeOrderId: orders.find((o) => o.status === ORDER_STATUS.ON_ROUTE && o.arrivedAt && !finishedAtByOrder.has(o.id))?.id ?? null,
     history: rows,
   };
 };

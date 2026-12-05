@@ -56,6 +56,7 @@ Lo mismo para quien vende, sea su rol principal o no: todas las cifras son **sol
 
 - Por instalador: **terminadas del mes**, **duración promedio** (llegada → evidencia de cierre), **orden activa** e **historial** con duración de cada instalación.
 - Fecha de término = **evidencia de cierre más reciente** de la orden.
+- **Orden activa** (igual que Lovable, decidido 2026-12-04): en ruta **con llegada registrada** y **sin evidencia de cierre**. Una orden que se quedó "en ruta" sin llegada no cuenta y el técnico sale libre.
 
 ---
 

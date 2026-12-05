@@ -208,6 +208,16 @@ describe('rendimiento del instalador', () => {
     expect(r.finishedThisMonth).toBe(1);
   });
 
+  it('orden activa: en ruta con llegada y sin evidencia; sin llegada o con evidencia el técnico está libre', () => {
+    const stuck = io('viejo', ORDER_STATUS.ON_ROUTE, null); // se quedó "en ruta" sin registrar llegada
+    const closed = io('cerrada', ORDER_STATUS.ON_ROUTE, '2026-11-29T15:00:00Z'); // ya mandó evidencia
+    const onSite = io('ahora', ORDER_STATUS.ON_ROUTE, '2026-11-29T16:00:00Z');
+    const evidence = new Map([['cerrada', d('2026-11-29T17:00:00Z')]]);
+    expect(installerMetrics([stuck], new Map(), now).activeOrderId).toBeNull();
+    expect(installerMetrics([stuck, closed], evidence, now).activeOrderId).toBeNull();
+    expect(installerMetrics([stuck, closed, onSite], evidence, now).activeOrderId).toBe('ahora');
+  });
+
   it('instalador sin nada: sin promedio ni orden activa', () => {
     expect(installerMetrics([], new Map(), now)).toEqual({ finishedThisMonth: 0, averageDurationMs: null, activeOrderId: null, history: [] });
   });
