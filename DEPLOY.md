@@ -46,7 +46,7 @@ Railway → **New → GitHub Repo** (rama `main`; detecta `railway.json`). Varia
 | `COOKIE_SECURE` | `true` (con `false` no arranca) |
 | `TRUST_PROXY` | `true` |
 | `THROTTLE_LIMIT`, `AUTH_THROTTLE_LIMIT` | `120`, `10` |
-| `MAIL_DRIVER` / `MAIL_FROM` / `RESEND_API_KEY` | `resend` / `Adoors <no-responder@mail.adoors.com.mx>` / llave de Resend |
+| `MAIL_DRIVER` / `MAIL_FROM` / `RESEND_API_KEY` | `resend` / `Adoors <no-responder@adoors.com.mx>` / llave de Resend |
 | `FILE_DRIVER` | `s3` |
 | `AWS_REGION` / `AWS_S3_BUCKET` | `us-east-2` / `adoors-files-prod-205359537713-us-east-2-an` |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | del usuario IAM `adoors-app` (solo en Railway, nunca en el repo ni en un chat) |
@@ -62,7 +62,7 @@ Al corte (un día antes baja el TTL a 300 s): la raíz y `www` pasan de `185.158
 
 ## 6. Correo (Resend)
 
-Verifica `mail.adoors.com.mx` en Resend (registros SPF/DKIM/DMARC del subdominio en GoDaddy). Prueba una **invitación** y un **olvidé mi contraseña** a un correo real.
+Dominio en Resend: `adoors.com.mx` (región EE. UU.). Registros en GoDaddy: TXT `resend._domainkey` (DKIM) y CNAME `send` → `send.forge.rmta.net` y `rsend` → `rsend.forge.rmta.net`. No tocan los `MX` ni el SPF de Hostinger. Prueba una **invitación** y un **olvidé mi contraseña** a un correo real.
 
 ## 7. CORS del bucket
 

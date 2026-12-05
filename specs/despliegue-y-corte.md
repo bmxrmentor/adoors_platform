@@ -52,7 +52,7 @@ Dominio (HTTPS) ──► Hosting (1 servicio: Dockerfile) ──► Postgres 16
 - **No romper el correo.** Cualquier cambio de zona (incluido pasarla a Cloudflare) debe **copiar tal cual** los `MX` de Hostinger y los `TXT`; si no, la empresa deja de recibir correo. Antes de cambiar los `NS`, exportar la zona completa de GoDaddy como respaldo.
 - **Corte:** la raíz y `www` pasan de `185.158.133.1` (Lovable) a Railway. Para el periodo de espera, Lovable se conserva en otro nombre (`anterior.adoors.com.mx`, configurado como dominio personalizado en Lovable, o su URL `*.lovable.app`). Un día antes, bajar el **TTL a 300 s** para poder revertir rápido.
 - **Cloudflare (si se mueve ahí la zona):** arrancar en **solo DNS (nube gris)** para que `TRUST_PROXY=true` funcione como en Natura; con la nube naranja el límite de intentos vería la IP de Cloudflare (la real llega en `CF-Connecting-IP`) y SSL/TLS debe ir en *Full (strict)*. Activar el proxy después, ajustando y probando.
-- **Resend:** enviar desde un **subdominio** (p. ej. `mail.adoors.com.mx`) con sus propios SPF/DKIM/DMARC, para no tocar el SPF ni el correo de Hostinger. Remitente: `Adoors <no-responder@mail.adoors.com.mx>`. De paso se corrige el SPF duplicado del dominio.
+- **Resend:** dominio **`adoors.com.mx`** (decidido 2026-12-04, región EE. UU.). Sus registros son DKIM (`resend._domainkey`) y los CNAME `send` y `rsend` hacia `*.forge.rmta.net`: **no tocan** los `MX` ni el SPF de Hostinger. Remitente: `Adoors <no-responder@adoors.com.mx>`. El SPF duplicado de la raíz sigue siendo un problema aparte.
 - **APP_URL** = `https://adoors.com.mx`; el CORS del bucket S3 y la CSP usan ese origen.
 - Quien edite el DNS (Sebastian o quien él delegue) solo necesita los valores de los registros; ninguna contraseña se comparte con este proyecto.
 
@@ -171,7 +171,7 @@ Lista corta para hoy, con los comandos exactos. Se corre desde `backend/` y usa 
 
 ### Antes de las 17:30
 - [ ] `git push` y que Railway termine el despliegue en verde (trae la landing en `/`, el alta de usuarios, la agenda del instalador y una migración de una columna).
-- [ ] **Resend (cuenta de bmxmentor):** dominio `mail.adoors.com.mx` verificado (SPF/DKIM/DMARC en GoDaddy) y en Railway `MAIL_DRIVER=resend`, `RESEND_API_KEY`, `MAIL_FROM="Adoors <no-responder@mail.adoors.com.mx>"`. Probar "Olvidé mi contraseña" a un correo real.
+- [ ] **Resend (cuenta de bmxmentor):** dominio `adoors.com.mx` verificado (DKIM + CNAME `send`/`rsend` en GoDaddy) y en Railway `MAIL_DRIVER=resend`, `RESEND_API_KEY`, `MAIL_FROM="Adoors <no-responder@adoors.com.mx>"`. Probar "Olvidé mi contraseña" a un correo real.
 - [ ] Railway: **no** definir `SUPERADMIN_*`; `APP_URL=https://adoors.com.mx` (con `https`).
 - [ ] CORS del bucket aplicado con `backend/scripts/aws/cors.json` (si no, las fotos nuevas no suben desde el dominio).
 - [ ] Bajar el TTL del DNS de `adoors.com.mx` a 300 s en GoDaddy. **No tocar** los `MX` ni los `TXT` de Hostinger.
