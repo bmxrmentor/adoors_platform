@@ -28,6 +28,7 @@ Cada orden tiene una **estructura de costos** (materiales, mano de obra, comisi�
 - **Fecha de venta** para el periodo: `approvedAt` → `quoteSentAt` → `createdAt`.
 - **Utilidad neta del mes**: órdenes cerradas del mes actual (usa `paidAt` para pagadas y `completedAt` para instaladas), **independiente del selector de periodo**.
 - **Cotizado / Vendido / Cobrado**: el total y el desglose al abrir la cifra usan **exactamente las mismas filas** (`financeBreakdown`). Ventas = equipos y accesorios; Mantenimiento = reparaciones.
+- **Periodo del Balance global** (cotizado/vendido/cobrado): cada orden se ubica por su **fecha de venta** (`approvedAt` → `quoteSentAt` → `createdAt`), igual que "Total vendido". **Diferencia deliberada con Lovable**, que en el Balance usa la fecha de creación (por eso allá el Balance y la tarjeta de arriba pueden no cuadrar: p. ej. 1–4 dic 2026, $2,000 contra $19,046.09). Decidido con el cliente el 2026-12-04.
 - **Resumen operativo diario**: las filas "del día" son independientes del selector de fecha; solo la fila del periodo aplica el selector.
 - **Alertas de órdenes detenidas** por etapa (`stalledDays`, límites en `STAGE_LIMIT_DAYS`).
 - Los montos se calculan en **centavos enteros**; nunca `Number` sumado directamente.
