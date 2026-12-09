@@ -230,7 +230,10 @@ export class OrdersService {
     else if (dto.sellerId) seller = await this.activeUser(m, dto.sellerId, 'seller');
     else seller = client.seller ? ({ id: client.seller.id } as UserEntity) : null;
 
-    const dates = applyStageDates(null, ORDER_STATUS.NEW_CONTACT, EMPTY_STAGE_DATES);
+    // Como en Lovable: un mantenimiento que da de alta Administración no pasa por ventas, entra directo a
+    // "Aprobada" (antes "Por asignar") para asignarle instalador y que le aparezca en su agenda.
+    const initial = dto.serviceType === SERVICE_TYPE.MAINTENANCE && isAdmin(actor.role) ? ORDER_STATUS.APPROVED : ORDER_STATUS.NEW_CONTACT;
+    const dates = applyStageDates(null, initial, EMPTY_STAGE_DATES);
     const folio = makeFolio();
     const now = new Date();
     const order = await m.getRepository(OrderEntity).save(
@@ -240,7 +243,7 @@ export class OrdersService {
         seller,
         requiredService: dto.requiredService,
         serviceType: dto.serviceType ?? SERVICE_TYPE.EQUIPMENT_SALE,
-        status: ORDER_STATUS.NEW_CONTACT,
+        status: initial,
         quotedAmount: dto.quotedAmount === undefined ? null : roundMoney(dto.quotedAmount),
         prospectOrigin: dto.prospectOrigin ?? PROSPECT_ORIGIN.OWN,
         isMerik: dto.isMerik ?? false,
