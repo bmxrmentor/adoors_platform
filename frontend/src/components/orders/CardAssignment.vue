@@ -12,7 +12,7 @@ import { fromLocalInput, toLocalInput } from '@/utils/format';
 
 /**
  * Asignación rápida en la tarjeta del Pipeline General (como en Lovable): instalador, fecha de instalación
- * e indicaciones que ve el instalador en su agenda. Cada campo se guarda solo al cambiarlo / salir de él.
+ * y notas (las ve también el instalador en su agenda). Siempre visibles, haya o no instalador. Cada campo se guarda solo al cambiarlo / salir de él.
  */
 const props = defineProps<{ order: Order }>();
 const emit = defineEmits<{ changed: [order: Order] }>();
@@ -22,11 +22,11 @@ const installers = useInstallers();
 
 const installerId = ref('');
 const scheduledAt = ref('');
-const installerNotes = ref('');
+const notes = ref('');
 const sync = () => {
   installerId.value = props.order.installer?.id ?? '';
   scheduledAt.value = toLocalInput(props.order.scheduledAt);
-  installerNotes.value = props.order.installerNotes ?? '';
+  notes.value = props.order.notes ?? '';
 };
 watch(() => props.order, sync, { immediate: true });
 
@@ -50,10 +50,10 @@ const onInstaller = (v?: string) => {
   if (installerId.value !== (props.order.installer?.id ?? '')) save({ installerId: installerId.value || null });
 };
 const onDate = () => {
-  if (scheduledAt.value !== toLocalInput(props.order.scheduledAt)) save({ scheduledAt: fromLocalInput(scheduledAt.value) });
+  if (!saving.value && scheduledAt.value !== toLocalInput(props.order.scheduledAt)) save({ scheduledAt: fromLocalInput(scheduledAt.value) });
 };
 const onNotes = () => {
-  if (installerNotes.value.trim() !== (props.order.installerNotes ?? '').trim()) save({ installerNotes: installerNotes.value.trim() });
+  if (!saving.value && notes.value.trim() !== (props.order.notes ?? '').trim()) save({ notes: notes.value.trim() });
 };
 
 const current = computed(() => props.order.installer);
@@ -70,20 +70,18 @@ const current = computed(() => props.order.installer);
       <option v-if="current && !installers.some((u) => u.id === current!.id)" :value="current.id">{{ current.fullName }}</option>
     </NativeSelect>
 
-    <template v-if="installerId">
-      <label class="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground" :for="`date-${order.id}`">
-        <CalendarClock class="size-3.5" aria-hidden="true" /> Fecha y hora de instalación
-      </label>
-      <Input :id="`date-${order.id}`" v-model="scheduledAt" type="datetime-local" class="h-9 text-sm" :disabled="saving" @change="onDate" @blur="onDate" />
-      <Textarea
-        v-model="installerNotes"
-        rows="2"
-        class="text-sm"
-        placeholder="Indicaciones para el instalador (material, acceso, horario del cliente)…"
-        :aria-label="`Indicaciones para el instalador de ${order.folio}`"
-        :disabled="saving"
-        @blur="onNotes"
-      />
-    </template>
+    <label class="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground" :for="`date-${order.id}`">
+      <CalendarClock class="size-3.5" aria-hidden="true" /> Fecha y hora de instalación
+    </label>
+    <Input :id="`date-${order.id}`" v-model="scheduledAt" type="datetime-local" class="h-9 text-sm" :disabled="saving" @blur="onDate" />
+    <Textarea
+      v-model="notes"
+      rows="2"
+      class="text-sm"
+      placeholder="Notas (las ve el instalador): material, acceso, horario del cliente…"
+      :aria-label="`Notas de ${order.folio}`"
+      :disabled="saving"
+      @blur="onNotes"
+    />
   </div>
 </template>
