@@ -23,6 +23,7 @@ export interface AgendaItem {
   arrivedAt: string | null;
   /** Asignada hace menos de 48 h y sin llegada: el servidor la calcula y la manda primero */
   isNew: boolean;
+  notes: string | null;
   installerNotes: string | null;
   sellerNotes: string | null;
   client: { businessName: string; phone: string | null; address: string | null };
