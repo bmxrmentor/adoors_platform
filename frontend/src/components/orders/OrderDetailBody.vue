@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import ErrorState from '@/components/ui/ErrorState.vue';
+import LoadingButton from '@/components/ui/LoadingButton.vue';
 import Field from '@/components/ui/Field.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
@@ -121,15 +122,46 @@ const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1
         <h3 id="sec-service" class="t-label mb-2 uppercase tracking-wide text-muted-foreground">Servicio</h3>
         <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
           <dt class="text-muted-foreground">Requerido</dt><dd class="whitespace-pre-line">{{ order.requiredService }}</dd>
-          <template v-if="order.notes"><dt class="text-muted-foreground">Notas</dt><dd class="whitespace-pre-line">{{ order.notes }}</dd></template>
-          <template v-if="order.installerNotes"><dt class="text-muted-foreground">Indicaciones</dt><dd class="whitespace-pre-line">{{ order.installerNotes }}</dd></template>
+          <!-- Administración los ve y cambia en la sección "Asignación" de abajo; aquí solo para los demás roles -->
+          <template v-if="order.notes && !detail.canAssign"><dt class="text-muted-foreground">Notas</dt><dd class="whitespace-pre-line">{{ order.notes }}</dd></template>
+          <template v-if="order.installerNotes && !detail.canAssign"><dt class="text-muted-foreground">Indicaciones</dt><dd class="whitespace-pre-line">{{ order.installerNotes }}</dd></template>
           <template v-if="order.assignmentNotes"><dt class="text-muted-foreground">Asignación</dt><dd class="whitespace-pre-line">{{ order.assignmentNotes }}</dd></template>
-          <template v-if="order.seller"><dt class="text-muted-foreground">Vendedor</dt><dd>{{ order.seller.fullName }}</dd></template>
-          <template v-if="order.installer"><dt class="text-muted-foreground">Instalador</dt><dd>{{ order.installer.fullName }}</dd></template>
+          <template v-if="order.seller && !detail.canAssign"><dt class="text-muted-foreground">Vendedor</dt><dd>{{ order.seller.fullName }}</dd></template>
+          <template v-if="order.installer && !detail.canAssign"><dt class="text-muted-foreground">Instalador</dt><dd>{{ order.installer.fullName }}</dd></template>
           <template v-if="order.prospectOrigin"><dt class="text-muted-foreground">Origen</dt><dd>{{ originLabel(order.prospectOrigin) }}</dd></template>
-          <template v-if="order.scheduledAt"><dt class="text-muted-foreground">Programada</dt><dd>{{ formatDateTime(order.scheduledAt) }}</dd></template>
+          <template v-if="order.scheduledAt && !detail.canAssign"><dt class="text-muted-foreground">Programada</dt><dd>{{ formatDateTime(order.scheduledAt) }}</dd></template>
           <template v-if="order.arrivedAt"><dt class="text-muted-foreground">Llegada</dt><dd>{{ formatDateTime(order.arrivedAt) }}</dd></template>
         </dl>
+      </section>
+
+      <!-- Asignación: Administración asigna/reasigna y programa sin entrar a "Editar" (como en Lovable) -->
+      <section v-if="detail.canAssign" aria-labelledby="sec-assign" class="flex flex-col gap-4">
+        <h3 id="sec-assign" class="t-label uppercase tracking-wide text-muted-foreground">Asignación</h3>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <Field v-slot="{ id }" label="Vendedor">
+            <NativeSelect :id="id" v-model="detail.quick.sellerId" :disabled="detail.quickSaving">
+              <option value="">Sin asignar</option>
+              <option v-for="s in detail.sellers" :key="s.id" :value="s.id">{{ s.fullName }}</option>
+              <option v-if="order.seller && !detail.sellers.some((s) => s.id === order!.seller!.id)" :value="order.seller.id">{{ order.seller.fullName }}</option>
+            </NativeSelect>
+          </Field>
+          <Field v-slot="{ id }" label="Instalador">
+            <NativeSelect :id="id" v-model="detail.quick.installerId" :disabled="detail.quickSaving">
+              <option value="">Sin asignar</option>
+              <option v-for="s in detail.installers" :key="s.id" :value="s.id">{{ s.fullName }}</option>
+              <option v-if="order.installer && !detail.installers.some((s) => s.id === order!.installer!.id)" :value="order.installer.id">{{ order.installer.fullName }}</option>
+            </NativeSelect>
+          </Field>
+          <Field v-slot="{ id }" label="Instalación programada">
+            <Input :id="id" v-model="detail.quick.scheduledAt" type="datetime-local" :disabled="detail.quickSaving" />
+          </Field>
+        </div>
+        <Field v-slot="{ id }" label="Notas"><Textarea :id="id" v-model="detail.quick.notes" rows="2" placeholder="Agrega una nota…" :disabled="detail.quickSaving" /></Field>
+        <Field v-slot="{ id }" label="Indicaciones para el instalador"><Textarea :id="id" v-model="detail.quick.installerNotes" rows="2" :disabled="detail.quickSaving" /></Field>
+        <div v-if="detail.quickDirty" class="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" :disabled="detail.quickSaving" @click="detail.resetQuick">Descartar</Button>
+          <LoadingButton writes :loading="detail.quickSaving" loading-text="Guardando…" @click="detail.saveQuick">Guardar asignación</LoadingButton>
+        </div>
       </section>
 
       <!-- Reporte Semanal: canal y contactos (solo ventas; el instalador no recibe estos campos) -->
