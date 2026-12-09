@@ -187,6 +187,7 @@ const scrollBy = (dir: 1 | -1) => scroller.value?.scrollBy({ left: dir * Math.ma
           :draggable="moveTargetsFor(session.role, o.status).length > 0"
           :move-targets="moveTargetsFor(session.role, o.status)"
           :contactable="personal"
+          :assignable="!personal"
           @open="open"
           @move="requestMove"
           @changed="replace"

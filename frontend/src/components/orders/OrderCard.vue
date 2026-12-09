@@ -4,6 +4,7 @@ import { AlertTriangle, MapPin, MessageSquarePlus } from '@lucide/vue';
 import type { Order } from '@/api/orders';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import CardAssignment from './CardAssignment.vue';
 import ContactDialog from '@/components/followup/ContactDialog.vue';
 import PhotoLightbox from '@/components/evidence/PhotoLightbox.vue';
 import SignedImage from '@/components/evidence/SignedImage.vue';
@@ -18,13 +19,14 @@ import { STAGES, type StageKey } from '@/utils/stages';
  * Tarjeta del Kanban y de la lista. Muestra solo lo que el backend mandó para este rol.
  * `contactable` (Pipeline Personal): "Registré contacto" en los prospectos activos de venta.
  */
-const props = defineProps<{ order: Order; showStage?: boolean; draggable?: boolean; moveTargets?: StageKey[]; contactable?: boolean }>();
+const props = defineProps<{ order: Order; showStage?: boolean; draggable?: boolean; moveTargets?: StageKey[]; contactable?: boolean; assignable?: boolean }>();
 const emit = defineEmits<{ open: [order: Order]; move: [order: Order, to: StageKey]; changed: [order: Order] }>();
 const session = useSessionStore();
 
 const hasAmount = computed(() => props.order.quotedAmount !== undefined && props.order.quotedAmount !== null);
 const showBalance = computed(() => (props.order.downPayment ?? 0) > 0 && props.order.balance !== null && props.order.balance !== undefined);
 
+const CLOSED: StageKey[] = ['PAID', 'CANCELLED', 'REJECTED'];
 const ACTIVE: StageKey[] = ['NEW_CONTACT', 'WAITING_QUOTE', 'QUOTE_SENT'];
 const canContact = computed(() => props.contactable && props.order.serviceType !== 'MAINTENANCE' && ACTIVE.includes(props.order.status));
 const channel = computed(() => channelLabel(props.order.prospectChannel));
@@ -82,6 +84,9 @@ const onDragStart = (e: DragEvent) => {
       <MessageSquarePlus aria-hidden="true" /> Registré contacto
     </Button>
     <ContactDialog v-if="canContact" v-model:open="contactOpen" :order-id="order.id" :folio="order.folio" @saved="emit('changed', $event)" />
+
+    <!-- Pipeline General: instalador, fecha e indicaciones editables en la tarjeta (como en Lovable) -->
+    <CardAssignment v-if="assignable && session.isOperations && !CLOSED.includes(order.status)" :order="order" @changed="emit('changed', $event)" />
 
     <!-- Alternativa al arrastre: sirve con teclado y con un pulgar -->
     <div v-if="moveTargets?.length" class="mt-3">
