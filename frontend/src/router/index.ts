@@ -73,6 +73,14 @@ const routes: RouteRecordRaw[] = [
       { path: 'reset-password', name: 'reset', component: () => import('@/views/auth/ResetPassword.vue') },
     ],
   },
+  // Direcciones de Lovable (accesos directos guardados en los celulares)
+  { path: '/auth', redirect: '/login' },
+  { path: '/admin', redirect: '/portal' },
+  { path: '/director', redirect: '/portal' },
+  { path: '/vendedor', redirect: '/portal' },
+  { path: '/portal-instalador', redirect: '/portal' },
+  { path: '/historial-instalador', redirect: '/installer/history' },
+  { path: '/catalogos', redirect: '/portal' },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/shared/NotFound.vue'), meta: { public: true } },
 ];
 
