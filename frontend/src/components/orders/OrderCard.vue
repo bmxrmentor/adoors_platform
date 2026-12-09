@@ -10,7 +10,7 @@ import SignedImage from '@/components/evidence/SignedImage.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
 import { useSessionStore } from '@/stores/session';
-import { formatMXN } from '@/utils/format';
+import { formatDateTime, formatMXN } from '@/utils/format';
 import { channelLabel, serviceTypeLabel } from '@/utils/labels';
 import { STAGES, type StageKey } from '@/utils/stages';
 
@@ -75,6 +75,7 @@ const onDragStart = (e: DragEvent) => {
       <p v-if="showBalance" class="t-label mt-1 text-primary">Saldo pendiente: {{ formatMXN(order.balance) }}</p>
       <p v-if="order.seller && session.isOperations" class="t-body-sm mt-1 text-muted-foreground">Vendedor: {{ order.seller.fullName }}</p>
       <p v-if="order.installer && session.isOperations" class="t-body-sm text-muted-foreground">Técnico: {{ order.installer.fullName }}</p>
+      <p v-if="order.scheduledAt && session.isOperations" class="t-body-sm text-muted-foreground">Programada: {{ formatDateTime(order.scheduledAt) }}</p>
     </button>
 
     <Button v-if="canContact" variant="outline" size="sm" class="mt-3 w-full" :aria-label="`Registré contacto con ${order.client.businessName}`" @click="contactOpen = true">
