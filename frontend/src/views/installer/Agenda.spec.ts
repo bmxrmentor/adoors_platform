@@ -6,7 +6,7 @@ import type { AgendaItem } from '@/api/evidence';
 
 const item = (over: Partial<AgendaItem>): AgendaItem => ({
   id: 'x', folio: 'ORD-1', status: 'APPROVED', serviceType: 'EQUIPMENT_SALE', requiredService: 'Puerta', scheduledAt: null, bucket: 'UNSCHEDULED',
-  arrivedAt: null, isNew: false, installerNotes: null, sellerNotes: null, client: { businessName: 'Cliente', phone: null, address: null }, ...over,
+  arrivedAt: null, isNew: false, notes: null, installerNotes: null, sellerNotes: null, client: { businessName: 'Cliente', phone: null, address: null }, ...over,
 });
 
 const agenda = vi.fn();
