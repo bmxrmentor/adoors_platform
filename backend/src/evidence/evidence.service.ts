@@ -101,7 +101,8 @@ export class EvidenceService {
       id: o.id, folio: o.folio, status: o.status, serviceType: o.serviceType, requiredService: o.requiredService,
       scheduledAt: o.scheduledAt, bucket: scheduleBucket(o.scheduledAt, now), arrivedAt: o.arrivedAt,
       isNew: isNewAssignment(o.installerAssignedAt, o.arrivedAt, now), assignedAt: o.installerAssignedAt,
-      installerNotes: o.installerNotes, sellerNotes: notes.get(o.id) ?? null,
+      // Las notas de la orden las veía el instalador en Lovable y traen indicaciones (dirección, qué revisar)
+      notes: o.notes ?? null, installerNotes: o.installerNotes, sellerNotes: notes.get(o.id) ?? null,
       client: { businessName: o.client.businessName, phone: o.client.phone, address: o.client.address },
     }));
     // `assignedAt` solo sirve para ordenar: no sale al cliente

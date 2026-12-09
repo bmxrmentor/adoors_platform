@@ -76,10 +76,11 @@ const surveyOpen = computed({ get: () => !!surveyFor.value, set: (v) => !v && (s
           <Button as-child size="sm" class="bg-whatsapp text-foreground hover:bg-whatsapp/90"><a :href="whatsappLink(phoneMx(i.client.phone)!)" target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" /> WhatsApp</a></Button>
         </div>
 
-        <div v-if="i.installerNotes || i.sellerNotes" class="rounded-md bg-muted p-3 text-sm">
+        <div v-if="i.installerNotes || i.notes || i.sellerNotes" class="rounded-md bg-muted p-3 text-sm">
           <p class="mb-1 font-semibold">Indicaciones para ti</p>
           <p v-if="i.installerNotes" class="whitespace-pre-line">{{ i.installerNotes }}</p>
-          <p v-if="i.sellerNotes" class="whitespace-pre-line" :class="i.installerNotes && 'mt-2'"><span class="text-muted-foreground">Del vendedor: </span>{{ i.sellerNotes }}</p>
+          <p v-if="i.notes" class="whitespace-pre-line" :class="i.installerNotes && 'mt-2'"><span class="text-muted-foreground">Notas: </span>{{ i.notes }}</p>
+          <p v-if="i.sellerNotes" class="whitespace-pre-line" :class="(i.installerNotes || i.notes) && 'mt-2'"><span class="text-muted-foreground">Del vendedor: </span>{{ i.sellerNotes }}</p>
         </div>
 
         <div class="mt-1 flex flex-wrap gap-2">
