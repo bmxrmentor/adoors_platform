@@ -60,7 +60,7 @@ const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1
       <Field v-slot="{ id }" label="Tipo de servicio">
         <NativeSelect :id="id" v-model="form.serviceType"><option v-for="t in SERVICE_TYPES" :key="t.value" :value="t.value">{{ t.label }}</option></NativeSelect>
       </Field>
-      <Field v-slot="{ id }" label="Notas"><Textarea :id="id" v-model="form.notes" rows="2" /></Field>
+      <Field v-slot="{ id }" label="Notas internas" hint="El instalador no las ve."><Textarea :id="id" v-model="form.notes" rows="2" /></Field>
       <label class="flex items-center gap-2 text-sm"><Switch v-model="form.isMerik" aria-label="Trabajo MERIK CUU" /> Trabajo MERIK CUU</label>
 
       <template v-if="detail.isOps">
@@ -87,7 +87,7 @@ const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1
           <Field v-slot="{ id }" label="Instalación programada"><Input :id="id" v-model="form.scheduledAt" type="datetime-local" /></Field>
         </div>
         <Field v-slot="{ id }" label="Notas de asignación"><Textarea :id="id" v-model="form.assignmentNotes" rows="2" /></Field>
-        <Field v-slot="{ id }" label="Indicaciones para el instalador"><Textarea :id="id" v-model="form.installerNotes" rows="2" /></Field>
+        <Field v-slot="{ id }" label="Indicaciones para el instalador" hint="Le aparecen al instalador en su agenda."><Textarea :id="id" v-model="form.installerNotes" rows="2" /></Field>
         <div class="flex flex-wrap gap-6">
           <label class="flex items-center gap-2 text-sm"><Switch v-model="form.isWarranty" aria-label="Garantía" /> Garantía (sin cobro)</label>
           <label class="flex items-center gap-2 text-sm"><Switch v-model="form.commissionPaid" aria-label="Comisión pagada" /> Comisión pagada</label>
@@ -156,8 +156,8 @@ const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1
             <Input :id="id" v-model="detail.quick.scheduledAt" type="datetime-local" :disabled="detail.quickSaving" />
           </Field>
         </div>
-        <Field v-slot="{ id }" label="Notas"><Textarea :id="id" v-model="detail.quick.notes" rows="2" placeholder="Agrega una nota…" :disabled="detail.quickSaving" /></Field>
-        <Field v-slot="{ id }" label="Indicaciones para el instalador"><Textarea :id="id" v-model="detail.quick.installerNotes" rows="2" :disabled="detail.quickSaving" /></Field>
+        <Field v-slot="{ id }" label="Indicaciones para el instalador" hint="Le aparecen al instalador en su agenda."><Textarea :id="id" v-model="detail.quick.installerNotes" rows="2" placeholder="Qué debe saber el instalador…" :disabled="detail.quickSaving" /></Field>
+        <Field v-slot="{ id }" label="Notas internas" hint="Solo las ve la oficina y ventas; el instalador no."><Textarea :id="id" v-model="detail.quick.notes" rows="2" placeholder="Agrega una nota…" :disabled="detail.quickSaving" /></Field>
         <div v-if="detail.quickDirty" class="flex flex-wrap justify-end gap-2">
           <Button variant="outline" :disabled="detail.quickSaving" @click="detail.resetQuick">Descartar</Button>
           <LoadingButton writes :loading="detail.quickSaving" loading-text="Guardando…" @click="detail.saveQuick">Guardar asignación</LoadingButton>
