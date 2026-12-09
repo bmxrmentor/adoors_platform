@@ -68,11 +68,7 @@ const createOrderDetail = ({ orderId, readonly, active, onChanged }: OrderDetail
     Object.assign(form, formFromOrder(order.value));
     formError.value = null;
     editing.value = true;
-    if (isOps.value && !staff.value.length) {
-      try {
-        staff.value = (await usersApi.list({ status: 'ACTIVE', limit: 100 })).data.items;
-      } catch { /* sin la lista solo se pierde reasignar */ }
-    }
+    if (isOps.value) await loadStaff();
   };
   const cancelEdit = () => (editing.value = false);
   const sellers = computed(() => staff.value.filter((u) => u.role !== 'INSTALLER'));
@@ -94,6 +90,41 @@ const createOrderDetail = ({ orderId, readonly, active, onChanged }: OrderDetail
       formError.value = errorMessage(e);
     } finally {
       saving.value = false;
+    }
+  };
+
+  // ───────────── asignación rápida (Administración, sin entrar a "Editar") ─────────────
+  // Como en Lovable: vendedor, instalador, fecha de instalación y notas se ven y cambian directo en el detalle.
+  const canAssign = computed(() => isOps.value && !readonly.value && !!order.value);
+  const quick = reactive({ sellerId: '', installerId: '', scheduledAt: '', notes: '', installerNotes: '' });
+  const quickSaving = ref(false);
+  const resetQuick = () => {
+    if (!order.value) return;
+    const f = formFromOrder(order.value);
+    Object.assign(quick, { sellerId: f.sellerId, installerId: f.installerId, scheduledAt: f.scheduledAt, notes: f.notes, installerNotes: f.installerNotes });
+  };
+  watch(order, resetQuick, { immediate: true });
+  const quickPatch = computed(() => (order.value ? buildPatch(order.value, { ...formFromOrder(order.value), ...quick }, true) : {}));
+  const quickDirty = computed(() => Object.keys(quickPatch.value).length > 0);
+  const loadStaff = async () => {
+    if (staff.value.length) return;
+    try {
+      staff.value = (await usersApi.list({ status: 'ACTIVE', limit: 100 })).data.items;
+    } catch { /* sin la lista solo se pierde reasignar */ }
+  };
+  watch(canAssign, (on) => { if (on) loadStaff(); }, { immediate: true });
+  const saveQuick = async () => {
+    if (!order.value || !quickDirty.value) return;
+    quickSaving.value = true;
+    try {
+      data.value = (await ordersApi.update(order.value.id, quickPatch.value)).data;
+      history.value = null;
+      notify.success('Asignación guardada');
+      onChanged?.(data.value);
+    } catch (e) {
+      notify.error(errorMessage(e));
+    } finally {
+      quickSaving.value = false;
     }
   };
 
@@ -163,6 +194,7 @@ const createOrderDetail = ({ orderId, readonly, active, onChanged }: OrderDetail
   return {
     session, isOps, readonly, order, loading, error, reload, refresh,
     editing, saving, formError, form, sellers, installers, startEdit, cancelEdit, save, canEdit, canEditSurvey,
+    canAssign, quick, quickDirty, quickSaving, saveQuick, resetQuick,
     targets, rejecting, moving, moveKey, applyStage, onMove, viewQuote,
     history, loadingHistory, showHistory, phone,
   };
