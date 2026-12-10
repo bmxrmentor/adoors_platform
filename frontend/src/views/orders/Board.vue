@@ -164,8 +164,9 @@ const scrollBy = (dir: 1 | -1) => scroller.value?.scrollBy({ left: dir * Math.ma
 
   <EmptyState v-else-if="noResults" title="Sin resultados" description="Ninguna orden coincide con tu búsqueda." />
 
-  <!-- Kanban: títulos fijos, arrastre y menú "Mover a…" -->
-  <div v-else-if="view === 'kanban'" ref="scroller" class="scrollbar-hide flex snap-x gap-4 overflow-x-auto pb-4">
+  <!-- Kanban: títulos fijos, arrastre y menú "Mover a…". `relative` contiene las etiquetas sr-only (absolutas):
+       sin él se salían del tablero y ensanchaban toda la página (Jess, 10 dic: la página se recorría de lado). -->
+  <div v-else-if="view === 'kanban'" ref="scroller" class="scrollbar-hide relative flex snap-x gap-4 overflow-x-auto pb-4">
     <section
       v-for="col in columns"
       :key="col.status"
