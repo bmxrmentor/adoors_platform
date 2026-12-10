@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { AlertTriangle, MapPin, MessageSquarePlus } from '@lucide/vue';
-import type { Order } from '@/api/orders';
+import { AlertTriangle, ClipboardList, MapPin, MessageSquarePlus } from '@lucide/vue';
+import ordersApi, { type Order } from '@/api/orders';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import CardAssignment from './CardAssignment.vue';
 import ContactDialog from '@/components/followup/ContactDialog.vue';
+import SurveyForm from '@/components/survey/SurveyForm.vue';
 import PhotoLightbox from '@/components/evidence/PhotoLightbox.vue';
 import SignedImage from '@/components/evidence/SignedImage.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
@@ -31,6 +32,14 @@ const ACTIVE: StageKey[] = ['NEW_CONTACT', 'WAITING_QUOTE', 'QUOTE_SENT'];
 const canContact = computed(() => props.contactable && props.order.serviceType !== 'MAINTENANCE' && ACTIVE.includes(props.order.status));
 const channel = computed(() => channelLabel(props.order.prospectChannel));
 const contactOpen = ref(false);
+// Botón "Levantamiento" en la tarjeta (como en Lovable): prospectos nuevos de venta, tablero personal y Pipeline General
+const canSurvey = computed(() => (props.contactable || props.assignable) && session.role !== 'INSTALLER' && props.order.serviceType !== 'MAINTENANCE' && props.order.status === 'NEW_CONTACT');
+const surveyOpen = ref(false);
+const onSurveySaved = async () => {
+  try {
+    emit('changed', (await ordersApi.get(props.order.id)).data); // al guardarlo la orden pasa a "Esperando cotización"
+  } catch { /* el tablero se actualiza al recargar */ }
+};
 // Portada estilo Trello (Pipeline General): tocarla abre la foto grande sin abrir el detalle
 const coverOpen = ref(false);
 const coverKeys = computed(() => (props.order.coverKey ? [props.order.coverKey] : []));
@@ -79,6 +88,11 @@ const onDragStart = (e: DragEvent) => {
       <p v-if="order.installer && session.isOperations" class="t-body-sm text-muted-foreground">Técnico: {{ order.installer.fullName }}</p>
       <p v-if="order.scheduledAt && session.isOperations" class="t-body-sm text-muted-foreground">Programada: {{ formatDateTime(order.scheduledAt) }}</p>
     </button>
+
+    <Button v-if="canSurvey" size="sm" class="mt-3 w-full" :aria-label="`Capturar levantamiento de ${order.client.businessName}`" @click="surveyOpen = true">
+      <ClipboardList aria-hidden="true" /> Levantamiento
+    </Button>
+    <SurveyForm v-if="canSurvey && surveyOpen" v-model:open="surveyOpen" :order-id="order.id" :folio="order.folio" can-change-type @saved="onSurveySaved" />
 
     <Button v-if="canContact" variant="outline" size="sm" class="mt-3 w-full" :aria-label="`Registré contacto con ${order.client.businessName}`" @click="contactOpen = true">
       <MessageSquarePlus aria-hidden="true" /> Registré contacto
