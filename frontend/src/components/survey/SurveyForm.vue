@@ -108,6 +108,8 @@ const save = async () => {
   <ResponsiveModal v-model:open="open" title="Levantamiento técnico" :description="`${folio}${existing?.editedByAdmin ? ' · Editado por Administración' : ''}`" wide :guard="!readonly">
     <div v-if="loading" class="flex flex-col gap-3" aria-hidden="true"><Skeleton class="h-10 w-full" /><Skeleton class="h-24 w-full" /><Skeleton class="h-24 w-full" /></div>
     <ErrorState v-else-if="loadError" :message="loadError" @retry="load" />
+    <!-- Solo lectura (instalador) sin levantamiento: aviso, no un formulario vacío con "Medidas *" (Edgar creía que se las pedían) -->
+    <p v-else-if="readonly && !existing" class="rounded-md bg-muted p-4 text-muted-foreground">Todavía no hay levantamiento de esta orden. Lo captura ventas u oficina; tú no tienes que llenar nada aquí.</p>
 
     <form v-else id="survey-form" class="flex flex-col gap-5" novalidate @submit.prevent="save">
       <p v-if="formError" role="alert" class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">{{ formError }}</p>
@@ -118,7 +120,7 @@ const save = async () => {
 
       <!-- Equipos / piezas -->
       <fieldset class="flex flex-col gap-2">
-        <legend class="mb-1 text-sm font-medium">{{ accessories ? 'Piezas' : 'Equipos' }}<span class="text-destructive" aria-hidden="true"> *</span></legend>
+        <legend class="mb-1 text-sm font-medium">{{ accessories ? 'Piezas' : 'Equipos' }}<span v-if="!readonly" class="text-destructive" aria-hidden="true"> *</span></legend>
         <template v-if="accessories">
           <div v-for="(p, i) in pieces" :key="i" class="flex items-center gap-2">
             <Input v-model="p.quantity" type="number" inputmode="numeric" min="1" class="w-20 shrink-0" :aria-label="`Cantidad de la pieza ${i + 1}`" :disabled="readonly" />
@@ -139,7 +141,7 @@ const save = async () => {
 
       <!-- Medidas -->
       <fieldset v-if="!accessories" class="flex flex-col gap-2">
-        <legend class="mb-1 text-sm font-medium">Medidas<span class="text-destructive" aria-hidden="true"> *</span></legend>
+        <legend class="mb-1 text-sm font-medium">Medidas<span v-if="!readonly" class="text-destructive" aria-hidden="true"> *</span></legend>
         <div v-for="(m, i) in measurements" :key="i" class="grid grid-cols-2 gap-2 rounded-lg border p-2 sm:grid-cols-[1fr_1fr_1.4fr_auto]">
           <Input v-model="m.width" :aria-label="`Ancho de la medida ${i + 1}`" placeholder="Ancho (3.20)" :disabled="readonly" autocomplete="off" />
           <Input v-model="m.height" :aria-label="`Alto de la medida ${i + 1}`" placeholder="Alto (2 m 50)" :disabled="readonly" autocomplete="off" />
