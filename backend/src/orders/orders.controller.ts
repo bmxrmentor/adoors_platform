@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { AuthGuard } from '../auth/guards/auth.guard';
@@ -73,6 +73,13 @@ export class OrdersController {
   @ApiOperation({ summary: 'Edita campos; los que tu rol no puede cambiar responden 403 con el nombre del campo' })
   update(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateOrderDto) {
     return this.orders.update(id, dto, this.actor(req));
+  }
+
+  @Delete(':id')
+  @AdminAccess()
+  @ApiOperation({ summary: 'Elimina la orden y lo suyo (cascada). Solo Administración/Dirección; queda en el historial' })
+  remove(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.remove(id, this.actor(req));
   }
 
   @Post(':id/stage')

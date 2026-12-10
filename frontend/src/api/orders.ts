@@ -166,6 +166,10 @@ export default {
   update(id: string, payload: UpdateOrderInput) {
     return api.patch<Order>(`${resource}/${id}`, payload);
   },
+  /** Elimina la orden con todo lo suyo (solo Administración/Dirección) */
+  remove(id: string) {
+    return api.delete<{ deleted: boolean }>(`${resource}/${id}`);
+  },
   stage(id: string, payload: { status: StageKey; rejectionReason?: RejectionReason; rejectionNote?: string }) {
     return api.post<Order>(`${resource}/${id}/stage`, payload);
   },

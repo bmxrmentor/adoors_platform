@@ -15,7 +15,7 @@ import OrderDetailBody from './OrderDetailBody.vue';
  */
 const open = defineModel<boolean>('open', { required: true });
 const props = defineProps<{ orderId: string | null; readonly?: boolean }>();
-const emit = defineEmits<{ changed: [order: Order] }>();
+const emit = defineEmits<{ changed: [order: Order]; deleted: [id: string] }>();
 
 const router = useRouter();
 const { isTablet } = useBreakpoint();
@@ -38,6 +38,6 @@ const detail = useOrderDetail({
 <template>
   <ResponsiveModal v-if="isTablet" v-model:open="open" :title="detail.order ? `${detail.order.folio} · ${detail.order.client.businessName}` : 'Orden'" description="Detalle de la orden" wide :guard="detail.editing">
     <OrderDetailBody :detail="detail" />
-    <template #footer><OrderDetailActions :detail="detail" @close="open = false" /></template>
+    <template #footer><OrderDetailActions :detail="detail" @close="open = false" @deleted="(id) => { open = false; emit('deleted', id); }" /></template>
   </ResponsiveModal>
 </template>

@@ -318,6 +318,27 @@ export class OrdersService {
     return this.get(id, actor);
   }
 
+  /**
+   * Elimina la orden con todo lo suyo (contactos, levantamientos, evidencias, abonos, costos: FK en cascada),
+   * como el botón "Eliminar orden" de Lovable. Solo Administración/Dirección (`@AdminAccess`). El historial
+   * (`activity_log`, sin FK) conserva una foto de la orden para poder rastrearla.
+   */
+  async remove(id: string, actor: Actor) {
+    await this.ds.transaction(async (m) => {
+      const order = await m.getRepository(OrderEntity).findOne({ where: { id }, relations: { client: true, seller: true, installer: true } });
+      if (!order) throw new NotFoundException('Orden no encontrada');
+      await this.activity.log(m, {
+        action: 'ORDER_DELETED', orderId: order.id, folio: order.folio, userId: actor.id,
+        detail: {
+          client: order.client?.businessName ?? null, status: order.status, serviceType: order.serviceType, requiredService: order.requiredService,
+          quotedAmount: order.quotedAmount, seller: order.seller?.fullName ?? null, installer: order.installer?.fullName ?? null, createdAt: order.createdAt,
+        },
+      });
+      await m.getRepository(OrderEntity).delete(id);
+    });
+    return { deleted: true };
+  }
+
   async changeStage(id: string, dto: ChangeStageDto, actor: Actor) {
     await this.findScoped(id, actor); // 404 si no es suya, antes de cualquier otra respuesta
 

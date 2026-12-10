@@ -70,6 +70,9 @@ const rejecting = ref<Order | null>(null);
 const rejectOpen = computed({ get: () => !!rejecting.value, set: (v) => !v && (rejecting.value = null) });
 const busy = ref(false);
 
+const drop = (id: string) => {
+  data.value = (data.value ?? []).filter((o) => o.id !== id);
+};
 const replace = (order: Order) => {
   data.value = (data.value ?? []).map((o) => (o.id === order.id ? order : o));
 };
@@ -205,7 +208,7 @@ const scrollBy = (dir: 1 | -1) => scroller.value?.scrollBy({ left: dir * Math.ma
     </li>
   </ul>
 
-  <OrderDetailModal v-model:open="detailOpen" :order-id="detailId" @changed="replace" />
+  <OrderDetailModal v-model:open="detailOpen" :order-id="detailId" @changed="replace" @deleted="drop" />
   <NewProspectModal v-model:open="newOpen" :personal="personal" @created="reload" />
   <RejectionDialog v-if="rejecting" v-model:open="rejectOpen" :folio="rejecting.folio" :busy="busy" @confirm="(r, n) => doMove(rejecting!, 'REJECTED', { rejectionReason: r, rejectionNote: n })" />
 </template>

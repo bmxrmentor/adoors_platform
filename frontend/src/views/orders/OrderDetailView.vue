@@ -40,7 +40,7 @@ const title = computed(() => (detail.order ? `${detail.order.folio} · ${detail.
 
     <!-- Acciones: pegadas al fondo mientras se hace scroll (sticky, no fixed) -->
     <div v-if="detail.canEdit" class="sticky bottom-0 -mx-4 flex gap-2 border-t bg-background px-4 py-3 sm:-mx-6 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>*]:flex-1">
-      <OrderDetailActions :detail="detail" @close="back" />
+      <OrderDetailActions :detail="detail" @close="back" @deleted="back" />
     </div>
   </div>
 </template>
