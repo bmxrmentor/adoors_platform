@@ -8,7 +8,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { SESSION_COOKIE } from '../constants/session';
 import { ROLES } from '../constants/roles';
 import { OrdersService } from './orders.service';
-import { ChangeStageDto, ContactDto, CreateOrderDto, ListOrdersQuery, UpdateOrderDto } from './dto/order.dto';
+import { ChangeStageDto, SendQuoteDto, ContactDto, CreateOrderDto, ListOrdersQuery, UpdateOrderDto } from './dto/order.dto';
 
 /**
  * Los cuatro roles entran; cada servicio acota lo que ve (vendedor: lo suyo; instalador: lo asignado;
@@ -80,6 +80,13 @@ export class OrdersController {
   @ApiOperation({ summary: 'Elimina la orden y lo suyo (cascada). Solo Administración/Dirección; queda en el historial' })
   remove(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string) {
     return this.orders.remove(id, this.actor(req));
+  }
+
+  @Post(':id/quote')
+  @AdminAccess()
+  @ApiOperation({ summary: 'Cotizar: PDF + monto + fecha de envío; la orden pasa a Cotización enviada (Administración)' })
+  sendQuote(@Req() req: Request, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SendQuoteDto) {
+    return this.orders.sendQuote(id, dto, this.actor(req));
   }
 
   @Post(':id/stage')

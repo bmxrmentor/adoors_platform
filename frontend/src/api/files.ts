@@ -1,6 +1,6 @@
 import api from './api';
 
-export type FilePurpose = 'PAYMENT_RECEIPT' | 'DOCUMENT' | 'CLIENT_QUOTE' | 'SURVEY_PHOTO' | 'EVIDENCE_PHOTO';
+export type FilePurpose = 'PAYMENT_RECEIPT' | 'DOCUMENT' | 'CLIENT_QUOTE' | 'SURVEY_PHOTO' | 'EVIDENCE_PHOTO' | 'ORDER_QUOTE';
 
 export type UploadInstructions = { method: 'POST_FORM' | 'PUT'; uploadUrl: string; fields: Record<string, string> };
 

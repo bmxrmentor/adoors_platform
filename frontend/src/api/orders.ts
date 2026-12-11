@@ -170,6 +170,10 @@ export default {
   remove(id: string) {
     return api.delete<{ deleted: boolean }>(`${resource}/${id}`);
   },
+  /** "Cotizar": PDF + monto + fecha de envío; pasa a Cotización enviada (Administración) */
+  sendQuote(id: string, body: { quotePdfKey: string; quotedAmount: number; quoteSentAt?: string }) {
+    return api.post<Order>(`${resource}/${id}/quote`, body);
+  },
   stage(id: string, payload: { status: StageKey; rejectionReason?: RejectionReason; rejectionNote?: string }) {
     return api.post<Order>(`${resource}/${id}/stage`, payload);
   },

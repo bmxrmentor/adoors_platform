@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { FileText, MessageCircle, Phone } from '@lucide/vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import ErrorState from '@/components/ui/ErrorState.vue';
+import QuoteDialog from './QuoteDialog.vue';
 import LoadingButton from '@/components/ui/LoadingButton.vue';
 import Field from '@/components/ui/Field.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
@@ -34,6 +35,7 @@ const props = defineProps<{ detail: OrderDetail }>();
 const order = computed(() => props.detail.order);
 const form = props.detail.form;
 const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+const quoteOpen = ref(false);
 </script>
 
 <template>
@@ -191,6 +193,13 @@ const mapsLink = (address: string) => `https://www.google.com/maps/search/?api=1
             <dd><Button size="sm" variant="outline" @click="detail.viewQuote"><FileText aria-hidden="true" /> Ver cotización (PDF)</Button></dd>
           </template>
         </dl>
+        <!-- "Cotizar" como en Lovable: PDF + monto + fecha de envío → Cotización enviada -->
+        <template v-if="detail.canAssign && ['NEW_CONTACT', 'WAITING_QUOTE', 'QUOTE_SENT'].includes(order.status)">
+          <Button size="sm" class="mt-3" :variant="order.status === 'QUOTE_SENT' ? 'outline' : 'default'" @click="quoteOpen = true">
+            <FileText aria-hidden="true" /> {{ order.status === 'QUOTE_SENT' ? 'Reemplazar cotización' : 'Cotizar' }}
+          </Button>
+          <QuoteDialog v-model:open="quoteOpen" :order="order" @saved="detail.refresh" />
+        </template>
       </section>
 
       <CostStructure v-if="detail.isOps" :order-id="order.id" @changed="detail.refresh" />

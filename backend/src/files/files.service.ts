@@ -53,6 +53,10 @@ export class FilesService {
       return;
     }
     if (!isOperations(actor.role)) throw new NotFoundException('No encontrado');
+    if (purpose === 'ORDER_QUOTE') {
+      if (!(await this.canUseOrder(ownerId, actor))) throw new NotFoundException('Orden no encontrada');
+      return;
+    }
     // Los documentos se guardan bajo el usuario que sube, para que la clave nunca se comparta entre personas.
     if (purpose === 'DOCUMENT' && ownerId !== actor.id) throw new BadRequestException('La carpeta de documentos es la de quien sube');
   }
@@ -93,6 +97,7 @@ export class FilesService {
     else if (folder === 'client-quotes') allowed = isOperations(actor.role);
     else if (folder === 'abonos') allowed = await this.canUseOrder(ownerId, actor);
     else if (folder === 'order-quotes') allowed = await this.canReadOrderQuote(ownerId, actor);
+    else if (folder === 'quotes') allowed = await this.canUseOrder(ownerId, actor); // Administración o el vendedor dueño
     // Fotos de levantamiento y evidencia (y sus rutas de la plataforma anterior): por orden, también el instalador asignado
     else if (['surveys', 'levantamientos', 'evidence', 'evidencias'].includes(folder)) allowed = await this.canUseOrder(ownerId, actor, { installer: true });
     if (!allowed || !(await this.storage.head(key))) throw new NotFoundException('Archivo no encontrado');

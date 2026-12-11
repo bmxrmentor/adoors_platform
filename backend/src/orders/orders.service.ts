@@ -7,12 +7,13 @@ import { ProspectContactEntity } from './entities/prospect_contact.entity';
 import { ClientEntity } from '../clients/entities/client.entity';
 import { UserEntity } from '../users/entities/user.entity';
 import { InstallationEvidenceEntity } from '../evidence/entities/installation_evidence.entity';
+import { FilesService } from '../files/files.service';
 import { ActivityService } from '../audit/activity.service';
 import { isOperations, ROLES } from '../constants/roles';
 import { USER_STATUS } from '../constants/users';
 import { CONTACT_MEDIUM, ORDER_STATUS, PROSPECT_ORIGIN, SERVICE_TYPE, STAGE_LIMIT_DAYS } from '../constants/orders';
 import { Actor } from '../users/services/users.service';
-import { ChangeStageDto, ContactDto, CreateOrderDto, ListOrdersQuery, UpdateOrderDto } from './dto/order.dto';
+import { ChangeStageDto, SendQuoteDto, ContactDto, CreateOrderDto, ListOrdersQuery, UpdateOrderDto } from './dto/order.dto';
 import { applyStageDates, EMPTY_STAGE_DATES, finalizeBlock } from './utils/order-lifecycle';
 import { forbiddenFields } from './utils/order-permissions';
 import { rejectionBlock, stageTransitionBlock } from './utils/order-transitions';
@@ -24,6 +25,7 @@ import { toOrderView } from './serializers/order.serializer';
 import { CoverEvidence, coverKeys, CoverSurvey } from './utils/cover-photo';
 
 const isAdmin = isOperations;
+const QUOTABLE: ORDER_STATUS[] = [ORDER_STATUS.NEW_CONTACT, ORDER_STATUS.WAITING_QUOTE, ORDER_STATUS.QUOTE_SENT];
 const MAX_FUTURE_MS = 24 * 3_600_000;
 const forbidden = (fields: string[]) => new ForbiddenException(`No puedes modificar ${fields.length > 1 ? 'los campos' : 'el campo'} ${fields.map((f) => `"${f}"`).join(', ')}`);
 const BOARD_LIMIT = 1000;
@@ -36,6 +38,7 @@ export class OrdersService {
     @InjectRepository(UserEntity) private readonly users: Repository<UserEntity>,
     @InjectDataSource() private readonly ds: DataSource,
     private readonly activity: ActivityService,
+    private readonly files: FilesService,
   ) {}
 
   // ───────────── lectura (siempre acotada al rol) ─────────────
@@ -337,6 +340,39 @@ export class OrdersService {
       await m.getRepository(OrderEntity).delete(id);
     });
     return { deleted: true };
+  }
+
+  /**
+   * "Cotizar" (como en Lovable): Administración sube el PDF, pone el monto y la fecha de envío, y la orden pasa a
+   * Cotización enviada. Sirve también para reemplazar la cotización de una orden que ya estaba en esa etapa.
+   */
+  async sendQuote(id: string, dto: SendQuoteDto, actor: Actor) {
+    let replaced: string | null = null;
+    await this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [id]);
+      const order = await this.findScoped(id, actor, m);
+      const from = order.status;
+      if (!QUOTABLE.includes(from)) throw new ConflictException('Solo se cotiza una orden en Nuevo contacto, Esperando cotización o Cotización enviada');
+      await this.files.verifyUploaded(dto.quotePdfKey, 'ORDER_QUOTE', id);
+      const sentAt = dto.quoteSentAt ? new Date(dto.quoteSentAt) : new Date();
+      if (sentAt.getTime() > Date.now() + MAX_FUTURE_MS) throw new BadRequestException('La fecha de envío no puede ser futura');
+      if (order.quotePdfKey?.startsWith('quotes/') && order.quotePdfKey !== dto.quotePdfKey) replaced = order.quotePdfKey;
+      const before = { quotedAmount: order.quotedAmount, quotePdfKey: order.quotePdfKey };
+      order.quotePdfKey = dto.quotePdfKey;
+      order.quotedAmount = roundMoney(dto.quotedAmount);
+      order.quoteSentAt = sentAt;
+      if (from !== ORDER_STATUS.QUOTE_SENT) {
+        Object.assign(order, applyStageDates(from, ORDER_STATUS.QUOTE_SENT, order));
+        order.status = ORDER_STATUS.QUOTE_SENT;
+      }
+      await m.getRepository(OrderEntity).save(order);
+      await this.activity.log(m, {
+        action: 'ORDER_QUOTE_SENT', orderId: order.id, folio: order.folio, userId: actor.id,
+        detail: { from, to: order.status, before, quotedAmount: order.quotedAmount, quoteSentAt: sentAt },
+      });
+    });
+    if (replaced) await this.files.remove(replaced).catch(() => undefined); // el PDF anterior ya no lo apunta nadie
+    return this.get(id, actor);
   }
 
   async changeStage(id: string, dto: ChangeStageDto, actor: Actor) {

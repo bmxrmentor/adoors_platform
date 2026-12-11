@@ -61,6 +61,13 @@ export class UpdateOrderDto {
   @ApiPropertyOptional() @IsOptional() @IsDateString() quoteSentAt?: string | null;
 }
 
+/** "Cotizar" (Administración): PDF + monto + fecha de envío; la orden pasa a Cotización enviada. */
+export class SendQuoteDto {
+  @ApiProperty({ description: 'Clave de POST /files/sign (propósito ORDER_QUOTE, dueño = la orden)' }) @IsString() @MaxLength(400) quotePdfKey: string;
+  @ApiProperty({ description: 'Monto total cotizado (MXN)' }) @Type(() => Number) @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) quotedAmount: number;
+  @ApiPropertyOptional({ description: 'Fecha real de envío; por defecto ahora' }) @IsOptional() @IsDateString() quoteSentAt?: string;
+}
+
 export class ChangeStageDto {
   @ApiProperty({ enum: ORDER_STATUS }) @IsEnum(ORDER_STATUS) status: ORDER_STATUS;
   @ApiPropertyOptional({ enum: REJECTION_REASON }) @IsOptional() @IsEnum(REJECTION_REASON) rejectionReason?: REJECTION_REASON;

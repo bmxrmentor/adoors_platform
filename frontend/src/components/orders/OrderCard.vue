@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { AlertTriangle, ClipboardList, MapPin, MessageSquarePlus } from '@lucide/vue';
+import { AlertTriangle, ClipboardList, FileText, MapPin, MessageSquarePlus } from '@lucide/vue';
 import ordersApi, { type Order } from '@/api/orders';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import CardAssignment from './CardAssignment.vue';
 import ContactDialog from '@/components/followup/ContactDialog.vue';
 import SurveyForm from '@/components/survey/SurveyForm.vue';
+import QuoteDialog from './QuoteDialog.vue';
 import PhotoLightbox from '@/components/evidence/PhotoLightbox.vue';
 import SignedImage from '@/components/evidence/SignedImage.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
@@ -35,6 +36,9 @@ const contactOpen = ref(false);
 // Botón "Levantamiento" en la tarjeta (como en Lovable): prospectos nuevos de venta, tablero personal y Pipeline General
 const canSurvey = computed(() => (props.contactable || props.assignable) && session.role !== 'INSTALLER' && props.order.serviceType !== 'MAINTENANCE' && props.order.status === 'NEW_CONTACT');
 const surveyOpen = ref(false);
+// "Cotizar" en la tarjeta (Pipeline General, Esperando cotización), como en Lovable
+const canQuote = computed(() => props.assignable && session.isOperations && props.order.status === 'WAITING_QUOTE');
+const quoteOpen = ref(false);
 const onSurveySaved = async () => {
   try {
     emit('changed', (await ordersApi.get(props.order.id)).data); // al guardarlo la orden pasa a "Esperando cotización"
@@ -93,6 +97,11 @@ const onDragStart = (e: DragEvent) => {
       <ClipboardList aria-hidden="true" /> Levantamiento
     </Button>
     <SurveyForm v-if="canSurvey && surveyOpen" v-model:open="surveyOpen" :order-id="order.id" :folio="order.folio" can-change-type @saved="onSurveySaved" />
+
+    <Button v-if="canQuote" size="sm" class="mt-3 w-full" :aria-label="`Cotizar ${order.folio}`" @click="quoteOpen = true">
+      <FileText aria-hidden="true" /> Cotizar
+    </Button>
+    <QuoteDialog v-if="canQuote && quoteOpen" v-model:open="quoteOpen" :order="order" @saved="emit('changed', $event)" />
 
     <Button v-if="canContact" variant="outline" size="sm" class="mt-3 w-full" :aria-label="`Registré contacto con ${order.client.businessName}`" @click="contactOpen = true">
       <MessageSquarePlus aria-hidden="true" /> Registré contacto

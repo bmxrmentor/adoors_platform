@@ -19,7 +19,7 @@ export const detectKind = (head: Buffer): FileKind | null => {
 
 const MB = 1024 * 1024;
 
-export const FILE_PURPOSES = ['PAYMENT_RECEIPT', 'DOCUMENT', 'CLIENT_QUOTE', 'SURVEY_PHOTO', 'EVIDENCE_PHOTO'] as const;
+export const FILE_PURPOSES = ['PAYMENT_RECEIPT', 'DOCUMENT', 'CLIENT_QUOTE', 'SURVEY_PHOTO', 'EVIDENCE_PHOTO', 'ORDER_QUOTE'] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
 interface PurposeRule { folder: string; kinds: FileKind[]; maxBytes: number }
@@ -32,6 +32,8 @@ export const purposeRule = (purpose: FilePurpose, category?: string): PurposeRul
     case 'CLIENT_QUOTE': return { folder: 'client-quotes', kinds: ['pdf'], maxBytes: 20 * MB };
     case 'SURVEY_PHOTO': return { folder: 'surveys', kinds: ['jpeg', 'png', 'webp'], maxBytes: 15 * MB };
     case 'EVIDENCE_PHOTO': return { folder: 'evidence', kinds: ['jpeg', 'png', 'webp'], maxBytes: 15 * MB };
+    // PDF de la cotización de una orden (botón "Cotizar", como en Lovable). Las migradas viven en order-quotes/<folio>/
+    case 'ORDER_QUOTE': return { folder: 'quotes', kinds: ['pdf'], maxBytes: 20 * MB };
   }
 };
 
