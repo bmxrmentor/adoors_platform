@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { MessageSquarePlus } from '@lucide/vue';
 import ordersApi, { type Order } from '@/api/orders';
 import { errorMessage } from '@/api/api';
@@ -18,6 +18,8 @@ import ContactDialog from './ContactDialog.vue';
  * contactos registrados. El vendedor lo ve en sus órdenes y Administración en todas (el servidor lo acota).
  */
 const props = defineProps<{ order: Order; canEdit: boolean }>();
+// En etapas de venta es "Registré contacto"; después (o en mantenimiento) es una nota de seguimiento
+const isSalesStage = computed(() => props.order.serviceType !== 'MAINTENANCE' && ['NEW_CONTACT', 'WAITING_QUOTE', 'QUOTE_SENT'].includes(props.order.status));
 const emit = defineEmits<{ changed: [order: Order] }>();
 const notify = useNotify();
 
@@ -62,7 +64,7 @@ const onSaved = (order: Order) => {
         <time v-if="order.lastContactAt" :datetime="order.lastContactAt" :title="formatDateTime(order.lastContactAt)" class="font-medium text-foreground">{{ formatRelative(order.lastContactAt) }}</time>
         <template v-else>—</template>
       </p>
-      <Button v-if="canEdit" variant="outline" size="sm" @click="contactOpen = true"><MessageSquarePlus aria-hidden="true" /> Registré contacto</Button>
+      <Button v-if="canEdit" variant="outline" size="sm" @click="contactOpen = true"><MessageSquarePlus aria-hidden="true" /> {{ isSalesStage ? 'Registré contacto' : 'Agregar nota' }}</Button>
     </div>
 
     <div v-if="loading" class="flex flex-col gap-2" aria-hidden="true"><Skeleton class="h-10 w-full" /><Skeleton class="h-10 w-full" /></div>
@@ -75,6 +77,6 @@ const onSaved = (order: Order) => {
       </li>
     </ol>
 
-    <ContactDialog v-model:open="contactOpen" :order-id="order.id" :folio="order.folio" @saved="onSaved" />
+    <ContactDialog v-model:open="contactOpen" :order-id="order.id" :folio="order.folio" :as-note="!isSalesStage" @saved="onSaved" />
   </section>
 </template>

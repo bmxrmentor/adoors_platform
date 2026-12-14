@@ -30,7 +30,9 @@ const showBalance = computed(() => (props.order.downPayment ?? 0) > 0 && props.o
 
 const CLOSED: StageKey[] = ['PAID', 'CANCELLED', 'REJECTED'];
 const ACTIVE: StageKey[] = ['NEW_CONTACT', 'WAITING_QUOTE', 'QUOTE_SENT'];
-const canContact = computed(() => props.contactable && props.order.serviceType !== 'MAINTENANCE' && ACTIVE.includes(props.order.status));
+// Notas de seguimiento en CUALQUIER etapa (Sebas, 14 dic): en ventas es "Registré contacto"; después, "Agregar nota"
+const canContact = computed(() => props.contactable);
+const isSalesStage = computed(() => props.order.serviceType !== 'MAINTENANCE' && ACTIVE.includes(props.order.status));
 const channel = computed(() => channelLabel(props.order.prospectChannel));
 const contactOpen = ref(false);
 // Botón "Levantamiento" en la tarjeta (como en Lovable): prospectos nuevos de venta, tablero personal y Pipeline General
@@ -103,10 +105,10 @@ const onDragStart = (e: DragEvent) => {
     </Button>
     <QuoteDialog v-if="canQuote && quoteOpen" v-model:open="quoteOpen" :order="order" @saved="emit('changed', $event)" />
 
-    <Button v-if="canContact" variant="outline" size="sm" class="mt-3 w-full" :aria-label="`Registré contacto con ${order.client.businessName}`" @click="contactOpen = true">
-      <MessageSquarePlus aria-hidden="true" /> Registré contacto
+    <Button v-if="canContact" variant="outline" size="sm" class="mt-3 w-full" :aria-label="`${isSalesStage ? 'Registré contacto con' : 'Agregar nota a'} ${order.client.businessName}`" @click="contactOpen = true">
+      <MessageSquarePlus aria-hidden="true" /> {{ isSalesStage ? 'Registré contacto' : 'Agregar nota' }}
     </Button>
-    <ContactDialog v-if="canContact" v-model:open="contactOpen" :order-id="order.id" :folio="order.folio" @saved="emit('changed', $event)" />
+    <ContactDialog v-if="canContact" v-model:open="contactOpen" :order-id="order.id" :folio="order.folio" :as-note="!isSalesStage" @saved="emit('changed', $event)" />
 
     <!-- Pipeline General: instalador, fecha e indicaciones editables en la tarjeta (como en Lovable) -->
     <CardAssignment v-if="assignable && session.isOperations && !CLOSED.includes(order.status)" :order="order" @changed="emit('changed', $event)" />

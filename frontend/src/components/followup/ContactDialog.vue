@@ -15,7 +15,7 @@ import { CONTACT_MEDIUMS, type ContactMedium } from '@/utils/labels';
  * servidor; el botón se deshabilita mientras guarda para no duplicar.
  */
 const open = defineModel<boolean>('open', { required: true });
-const props = defineProps<{ orderId: string; folio: string }>();
+const props = defineProps<{ orderId: string; folio: string; asNote?: boolean }>();
 const emit = defineEmits<{ saved: [order: Order] }>();
 const notify = useNotify();
 
@@ -48,11 +48,11 @@ const submit = async () => {
 </script>
 
 <template>
-  <ResponsiveModal v-model:open="open" title="Registrar contacto" :description="folio" guard>
+  <ResponsiveModal v-model:open="open" :title="asNote ? 'Agregar nota' : 'Registrar contacto'" :description="folio" guard>
     <form :id="`contact-form-${orderId}`" class="flex flex-col gap-4" novalidate @submit.prevent="submit">
       <p v-if="error" role="alert" class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive">{{ error }}</p>
       <fieldset>
-        <legend class="t-label mb-2">¿Cómo lo contactaste?</legend>
+        <legend class="t-label mb-2">{{ asNote ? '¿Por dónde fue?' : '¿Cómo lo contactaste?' }}</legend>
         <div class="flex flex-wrap gap-2">
           <Button
             v-for="m in CONTACT_MEDIUMS"
@@ -67,7 +67,7 @@ const submit = async () => {
           </Button>
         </div>
       </fieldset>
-      <Field v-slot="{ id }" label="¿Qué te dijo?" hint="Opcional">
+      <Field v-slot="{ id }" :label="asNote ? '¿Qué está pasando?' : '¿Qué te dijo?'" :hint="asNote ? 'Ej. esperando material, el cliente pidió cambiar la fecha…' : 'Opcional'">
         <Textarea :id="id" v-model="note" rows="3" maxlength="2000" placeholder="Ej. lo está platicando con su socio, le marco el viernes…" />
       </Field>
     </form>

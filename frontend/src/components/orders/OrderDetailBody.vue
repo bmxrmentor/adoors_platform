@@ -167,7 +167,7 @@ const quoteOpen = ref(false);
       </section>
 
       <!-- Reporte Semanal: canal y contactos (solo ventas; el instalador no recibe estos campos) -->
-      <FollowUpPanel v-if="order.prospectChannel !== undefined && order.serviceType !== 'MAINTENANCE'" :order="order" :can-edit="detail.canEdit" @changed="detail.refresh" />
+      <FollowUpPanel v-if="order.prospectChannel !== undefined" :order="order" :can-edit="detail.canEdit" @changed="detail.refresh" />
 
       <OrderSurvey :order-id="order.id" :folio="order.folio" :can-edit="detail.canEditSurvey" :can-change-type="detail.canEditSurvey" @changed="detail.refresh" />
       <OrderEvidence :order-id="order.id" />
