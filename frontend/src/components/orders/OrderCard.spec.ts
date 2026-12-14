@@ -46,6 +46,10 @@ describe('OrderCard: Reporte Semanal', () => {
     expect(await mount(order())).not.toContain('Registré contacto'); // pipeline general
     expect(await mount(order({ status: 'APPROVED' }), { contactable: true })).not.toContain('Registré contacto');
     expect(await mount(order({ serviceType: 'MAINTENANCE' }), { contactable: true })).not.toContain('Registré contacto');
+    // Después de cotización (o en mantenimiento) el vendedor sigue pudiendo dejar nota
+    expect(await mount(order({ status: 'APPROVED' }), { contactable: true })).toContain('Agregar nota');
+    expect(await mount(order({ serviceType: 'MAINTENANCE' }), { contactable: true })).toContain('Agregar nota');
+    expect(await mount(order({ status: 'APPROVED' }))).not.toContain('Agregar nota'); // pipeline general
   });
 });
 
