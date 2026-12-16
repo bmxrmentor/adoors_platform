@@ -11,6 +11,7 @@ import { MailModule } from './mail/mail.module';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { MaintenanceModule } from './maintenance/maintenance.module';
+import { McpModule } from './mcp/mcp.module';
 import { CollectionsModule } from './collections/collections.module';
 import { DashboardsModule } from './dashboards/dashboards.module';
 import { SettingsModule } from './settings/settings.module';
@@ -37,7 +38,7 @@ import { CsrfGuard } from './auth/guards/csrf.guard';
     ServeStaticModule.forRoot({
       rootPath: join(__dirname, '..', 'client'),
       // Express 5: comodines con nombre ({*path})
-      exclude: ['/api/{*path}', '/docs{*path}', '/api-json'],
+      exclude: ['/api/{*path}', '/docs{*path}', '/api-json', '/.well-known/{*path}'],
       serveStaticOptions: {
         setHeaders: (res, path) => {
           // El service worker y el manifiesto deben revalidarse siempre: si no, una versión vieja se queda días en el celular
@@ -65,6 +66,7 @@ import { CsrfGuard } from './auth/guards/csrf.guard';
     DashboardsModule,
     CollectionsModule,
     MaintenanceModule,
+    McpModule,
   ],
   providers: [
     // Orden: primero el límite de peticiones, luego CSRF

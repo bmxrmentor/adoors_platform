@@ -45,6 +45,10 @@ Spec-driven igual que bmx, tanda y utch-sur-backend: antes de un feature nuevo, 
 - Mobile-first: todo debe verse bien a 360 px y reacomodarse (no solo encogerse) en 768, 1024 y 1440.
 - Detalle completo (incluidas las notas de UX heredadas del sistema anterior) en `specs/frontend-y-sistema-de-diseno.md`.
 
+## Conector de Claude (MCP)
+
+`backend/src/mcp/`: servidor MCP **de solo lectura** (`POST /api/mcp`) con OAuth propio sin estado (`/api/oauth/*`, `/.well-known/*`). Entra solo quien está en `MCP_ALLOWED_EMAILS` con rol Superadmin o Dirección, con su login del panel. Lee por una conexión aparte (`MCP_DB_USER`, solo SELECT, sesión `read_only`) y reutiliza los servicios de lectura del panel. Ninguna tool escribe; en listas no van teléfonos ni correos, y nunca claves de archivos. Detalle y publicación en `specs/conector-mcp.md`.
+
 ## Dependencias y seguridad
 
 - Antes de cada entrega: `pnpm audit --prod` en `backend/` y `frontend/` debe salir limpio.

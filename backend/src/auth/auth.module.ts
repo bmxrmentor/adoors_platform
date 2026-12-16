@@ -7,5 +7,7 @@ import { AuthController } from './controllers/auth.controller';
   imports: [UsersModule],
   controllers: [AuthController],
   providers: [AuthService],
+  // El conector de Claude (McpModule) reutiliza el login del panel (bcrypt + bloqueo por intentos)
+  exports: [AuthService],
 })
 export class AuthModule {}

@@ -31,6 +31,10 @@ export const EnvValidationSchema = Joi.object({
   AWS_S3_BUCKET: Joi.string().allow('').when('FILE_DRIVER', { is: 's3', then: Joi.string().required().invalid('') }),
   AWS_ACCESS_KEY_ID: Joi.string().allow('').when('FILE_DRIVER', { is: 's3', then: Joi.string().required().invalid('') }),
   AWS_SECRET_ACCESS_KEY: Joi.string().allow('').when('FILE_DRIVER', { is: 's3', then: Joi.string().required().invalid('') }),
+  // Conector de Claude (MCP, solo lectura): correos que pueden iniciar sesión y usuario de Postgres de solo lectura
+  MCP_ALLOWED_EMAILS: Joi.string().allow('').default(''),
+  MCP_DB_USER: Joi.string().allow('').optional(),
+  MCP_DB_PASSWORD: Joi.string().allow('').when('MCP_DB_USER', { is: Joi.string().min(1), then: Joi.string().required().invalid('') }),
   SUPERADMIN_FULL_NAME: Joi.string().optional(),
   SUPERADMIN_EMAIL: Joi.string().email({ tlds: { allow: false } }).optional(),
   SUPERADMIN_PASSWORD: Joi.string().min(8).optional(),
