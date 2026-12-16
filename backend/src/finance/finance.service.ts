@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ActivityService } from '../audit/activity.service';
-import { SERVICE_TYPE } from '../constants/orders';
+import { SERVICE_TYPE, SOLD_STATUSES } from '../constants/orders';
 import { inPeriod, resolvePeriod } from '../dashboards/utils/zone';
 import { OrderEntity } from '../orders/entities/order.entity';
 import { OrderCostEntity } from '../orders/entities/order_cost.entity';
@@ -113,6 +113,15 @@ export class FinanceService {
       series: profitSeries(inSelected).map(({ day, sold, price, cost, profit }) => ({ day, sold, price, cost, profit })),
       // Total del aviso "Costos pendientes": lo suma el servidor (el front nunca suma montos)
       withoutCostsTotal: sumMoney(without.map((r) => r.quotedAmount)),
+      // Desglose de "Total Vendido" (Jorge, 16 dic): las mismas órdenes que suma summary.sold, más reciente primero
+      soldOrders: inSelected
+        .filter((r) => SOLD_STATUSES.includes(r.status))
+        .sort((a, b) => saleDate(b).getTime() - saleDate(a).getTime())
+        .map((r) => ({
+          id: r.id, folio: r.order.folio, status: r.status, serviceType: r.order.serviceType, clientName: r.order.client.businessName,
+          sellerName: r.order.seller?.fullName ?? null, amount: r.quotedAmount, soldAt: saleDate(r), costsRecorded: r.costsRecorded,
+          profit: r.costsRecorded ? orderProfit(r.quotedAmount, r.materials, r.labor, r.commission).profit : null,
+        })),
       withoutCosts: without.map((r) => ({
         id: r.id, folio: r.order.folio, status: r.status, clientName: r.order.client.businessName,
         sellerName: r.order.seller?.fullName ?? null, amount: r.quotedAmount, soldAt: saleDate(r),

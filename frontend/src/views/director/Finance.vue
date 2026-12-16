@@ -48,10 +48,22 @@ const services = computed(() => (data.value ? ([['Venta de equipos', data.value.
 const pending = computed(() => data.value?.withoutCosts ?? []);
 
 const pendingOpen = ref(false);
+// Desglose de "Total Vendido": las órdenes del periodo agrupadas por tipo; los subtotales los da el servidor (byService)
+const soldOpen = ref(false);
+const soldGroups = computed(() => {
+  if (!data.value) return [];
+  const all = data.value.soldOrders;
+  return [
+    { name: 'Venta de equipos', total: data.value.byService.sales.sold, rows: all.filter((r) => r.serviceType !== 'MAINTENANCE') },
+    { name: 'Mantenimientos', total: data.value.byService.maintenance.sold, rows: all.filter((r) => r.serviceType === 'MAINTENANCE') },
+  ].filter((g) => g.rows.length);
+});
+const fechaCorta = (iso: string) => new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'America/Mexico_City' }).format(new Date(iso));
 const detailId = ref<string | null>(null);
 const detailOpen = ref(false);
 const openOrder = (id: string) => {
   pendingOpen.value = false;
+  soldOpen.value = false;
   detailId.value = id;
   detailOpen.value = true;
 };
@@ -80,7 +92,7 @@ const openOrder = (id: string) => {
         hint="Terminados o cobrados este mes, aunque se hayan vendido antes"
         emphasis
       />
-      <StatTile label="Total Vendido" :value="formatMXN(data.summary.sold)" hint="Órdenes aprobadas a cobradas · periodo" />
+      <StatTile label="Total Vendido" :value="formatMXN(data.summary.sold)" hint="Órdenes aprobadas a cobradas · periodo" :action="`Ver desglose (${data.soldOrders.length})`" @click="soldOpen = true" />
       <StatTile label="Costos Directos" :value="formatMXN(data.summary.cost)" hint="Materiales + mano de obra + comisión" />
     </section>
 
@@ -120,6 +132,39 @@ const openOrder = (id: string) => {
         <Button size="sm" @click="openOrder(r.id)">Capturar costos</Button>
       </li>
     </ul>
+  </ResponsiveModal>
+
+  <ResponsiveModal
+    v-model:open="soldOpen"
+    title="Total Vendido"
+    :description="data ? `${data.soldOrders.length} órdenes · ${formatMXN(data.summary.sold)} · toca una para abrirla` : ''"
+    wide
+  >
+    <section v-for="g in soldGroups" :key="g.name" class="mb-5 last:mb-0">
+      <div class="flex items-baseline justify-between border-b pb-2">
+        <h3 class="t-label uppercase tracking-wide text-muted-foreground">{{ g.name }} · {{ g.rows.length }}</h3>
+        <p class="font-numero font-semibold tabular-nums">{{ formatMXN(g.total) }}</p>
+      </div>
+      <ul class="flex flex-col divide-y">
+        <li v-for="r in g.rows" :key="r.id">
+          <button type="button" class="flex w-full flex-wrap items-center gap-x-4 gap-y-1 py-3 text-left [@media(hover:hover)]:hover:bg-muted/50" @click="openOrder(r.id)">
+            <span class="t-body-sm w-14 shrink-0 text-muted-foreground">{{ fechaCorta(r.soldAt) }}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate font-medium">{{ r.clientName }}</span>
+              <span class="t-body-sm block text-muted-foreground">{{ r.folio }} · {{ r.sellerName ?? 'Sin vendedor' }}</span>
+            </span>
+            <StatusBadge :stage="r.status" />
+            <span class="w-32 shrink-0 text-right">
+              <span class="font-numero block text-lg font-semibold tabular-nums">{{ r.amount === null ? '—' : formatMXN(r.amount) }}</span>
+              <span :class="['t-body-sm block', r.profit === null ? 'text-service-maintenance' : r.profit < 0 ? 'text-destructive' : 'text-profit-positive']">
+                {{ r.profit === null ? 'Sin costos' : `Utilidad ${formatMXN(r.profit)}` }}
+              </span>
+            </span>
+          </button>
+        </li>
+      </ul>
+    </section>
+    <p v-if="!soldGroups.length" class="py-6 text-center text-muted-foreground">No hay ventas en este periodo.</p>
   </ResponsiveModal>
 
   <OrderDetailModal v-model:open="detailOpen" :order-id="detailId" @changed="reload" />

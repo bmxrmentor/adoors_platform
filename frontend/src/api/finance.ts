@@ -35,6 +35,11 @@ export interface DirectorFinance {
   series: Array<{ day: string; sold: number; price: number; cost: number; profit: number }>;
   /** Total del aviso de costos pendientes (ventas del periodo + cerradas del mes, sin repetir) */
   withoutCostsTotal: number;
+  /** Las órdenes que suman "Total Vendido" (mismo periodo), más reciente primero */
+  soldOrders: Array<{
+    id: string; folio: string; status: StageKey; serviceType: string; clientName: string; sellerName: string | null;
+    amount: number | null; soldAt: string; costsRecorded: boolean; profit: number | null;
+  }>;
   withoutCosts: Array<{ id: string; folio: string; status: StageKey; clientName: string; sellerName: string | null; amount: number | null; soldAt: string }>;
 }
 

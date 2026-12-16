@@ -20,6 +20,10 @@ const payload = (over = {}) => ({
   netProfitMonth: summary({ profit: 102508.39 }),
   series: [{ day: '2026-12-01', sold: 5000, price: 5000, cost: 3000, profit: 2000 }, { day: '2026-12-02', sold: 8000, price: 8000, cost: 2500, profit: 5500 }],
   withoutCostsTotal: 12300.5,
+  soldOrders: [
+    { id: 's1', folio: 'ORD-10', status: 'PAID', serviceType: 'EQUIPMENT_SALE', clientName: 'Deportes Américas', sellerName: 'Marcia', amount: 98020, soldAt: '2026-12-05T17:00:00Z', costsRecorded: true, profit: 41000 },
+    { id: 's2', folio: 'ORD-11', status: 'APPROVED', serviceType: 'MAINTENANCE', clientName: 'Hector Delgado', sellerName: null, amount: 850, soldAt: '2026-12-04T17:00:00Z', costsRecorded: false, profit: null },
+  ],
   withoutCosts: [
     { id: 'o1', folio: 'ORD-1', status: 'APPROVED', clientName: 'Olga Gallegos', sellerName: 'Marcia', amount: 9300, soldAt: '2026-12-01T10:00:00Z' },
     { id: 'o2', folio: 'ORD-2', status: 'INSTALLED', clientName: 'Bodegas', sellerName: null, amount: 3000.5, soldAt: '2026-11-20T10:00:00Z' },
@@ -55,13 +59,30 @@ describe('Dashboard Financiero Global (igual a Lovable)', () => {
     const el = await mount();
     expect(el.querySelector('h1')?.textContent).toBe('Dashboard Financiero Global');
     expect(el.textContent).toContain('Indicadores operativos y actividad reciente.');
-    const tiles = [...el.querySelectorAll('section[aria-label="Resumen"] [role=group]')];
+    const tiles = [...el.querySelectorAll('section[aria-label="Resumen"] [role=group], section[aria-label="Resumen"] button')];
     expect(tiles.map((t) => t.querySelector('.t-label')?.textContent)).toEqual(['Utilidad de Trabajos Terminados', 'Total Vendido', 'Costos Directos']);
     expect(tiles[0].textContent).toContain('102,508.39');
     expect(tiles[0].textContent).toContain('Terminados o cobrados este mes');
     expect(tiles[0].className).toContain('bg-profit-positive/5');
     expect(tiles[1].textContent).toContain('1,025,424.96');
     expect(tiles[2].textContent).toContain('665,451.08');
+  });
+
+  it('"Total Vendido" es botón y abre el desglose por tipo, con utilidad o "Sin costos"; cada orden abre su detalle', async () => {
+    const el = await mount();
+    const tile = [...el.querySelectorAll<HTMLButtonElement>('section[aria-label="Resumen"] button')].find((b) => b.textContent?.includes('Total Vendido'))!;
+    expect(tile.textContent).toContain('Ver desglose (2)');
+    tile.click();
+    await tick(80);
+    const dialog = document.querySelector('[role=dialog]')!;
+    expect(dialog.textContent).toContain('Venta de equipos · 1');
+    expect(dialog.textContent).toContain('Mantenimientos · 1');
+    expect(dialog.textContent).toContain('Deportes Américas');
+    expect(dialog.textContent).toContain('Utilidad $41,000.00');
+    expect(dialog.textContent).toContain('Sin costos');
+    [...dialog.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Hector Delgado'))!.click();
+    await tick(80);
+    expect(document.querySelector('[data-detail="s2"]')).toBeTruthy();
   });
 
   it('el aviso de costos pendientes usa el total del servidor y "Ver órdenes" abre la lista', async () => {
